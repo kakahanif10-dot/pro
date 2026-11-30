@@ -1,7 +1,6 @@
 package com.example.data
 
 import com.example.model.ExamAttempt
-import com.example.model.ExamProgress
 import com.example.model.OptionKey
 import com.google.firebase.Timestamp
 import kotlinx.coroutines.Dispatchers
@@ -14,9 +13,16 @@ import java.net.URLEncoder
 
 data class LiveSubmissionItem(
     val id: String,
+    val examId: String = ExamPacksCatalog.DEFAULT_EXAM_ID,
+    val examTitle: String = "Kelas IX (50 PG)",
+    val mcqCount: Int = 50,
+    val essayCount: Int = 0,
+    val maxPgScore: Int = 100,
     val studentName: String,
     val studentNumber: String,
-    val answers: List<String> = List(ExamProgress.TOTAL_QUESTIONS) { "" },
+    val answers: List<String> = List(50) { "" },
+    val essayAnswers: List<String> = emptyList(),
+    val essayAnsweredCount: Int = 0,
     val score: Int,
     val correctCount: Int,
     val wrongCount: Int,
@@ -35,19 +41,30 @@ object LiveScoreSyncClient {
     private fun normalizeBase(url: String): String = url.trim().trimEnd('/')
 
     fun fromAttempt(attempt: ExamAttempt): LiveSubmissionItem {
-        val answeredCount = attempt.answers.count { OptionKey.fromCode(it) != null }
-        val unansweredCount = (ExamProgress.TOTAL_QUESTIONS - answeredCount).coerceAtLeast(0)
-        val correctCount = attempt.correctCount.toInt().coerceIn(0, ExamProgress.TOTAL_QUESTIONS)
-        val wrongCount = (ExamProgress.TOTAL_QUESTIONS - correctCount - unansweredCount).coerceAtLeast(0)
-        val completedMs = attempt.completedAt?.toDate()?.time ?: System.currentTimeMillis()
-        val normalizedAnswers = List(ExamProgress.TOTAL_QUESTIONS) { idx ->
+        val pack = ExamPacksCatalog.getPack(attempt.examId)
+        val normalizedAnswers = List(pack.mcqCount) { idx ->
             OptionKey.fromCode(attempt.answers.getOrNull(idx))?.code ?: ""
         }
+        val normalizedEssay = List(pack.essayCount) { idx ->
+            attempt.essayAnswers.getOrNull(idx).orEmpty().take(2000)
+        }
+        val answeredMcq = normalizedAnswers.count { it.isNotEmpty() }
+        val unansweredCount = (pack.mcqCount - answeredMcq).coerceAtLeast(0)
+        val correctCount = attempt.correctCount.toInt().coerceIn(0, pack.mcqCount)
+        val wrongCount = (pack.mcqCount - correctCount - unansweredCount).coerceAtLeast(0)
+        val completedMs = attempt.completedAt?.toDate()?.time ?: System.currentTimeMillis()
         return LiveSubmissionItem(
             id = attempt.id,
-            studentName = attempt.studentName.ifBlank { "Siswa Kelas IX" },
+            examId = pack.id,
+            examTitle = pack.shortLabel,
+            mcqCount = pack.mcqCount,
+            essayCount = pack.essayCount,
+            maxPgScore = pack.maxPgScore,
+            studentName = attempt.studentName.ifBlank { "Siswa" },
             studentNumber = attempt.studentNumber,
             answers = normalizedAnswers,
+            essayAnswers = normalizedEssay,
+            essayAnsweredCount = normalizedEssay.count { it.isNotBlank() },
             score = attempt.score.toInt(),
             correctCount = correctCount,
             wrongCount = wrongCount,
@@ -65,9 +82,16 @@ object LiveScoreSyncClient {
             val item = fromAttempt(attempt)
             val payload = JSONObject().apply {
                 put("id", item.id)
+                put("examId", item.examId)
+                put("examTitle", item.examTitle)
+                put("mcqCount", item.mcqCount)
+                put("essayCount", item.essayCount)
+                put("maxPgScore", item.maxPgScore)
                 put("studentName", item.studentName)
                 put("studentNumber", item.studentNumber)
                 put("answers", JSONArray(item.answers))
+                put("essayAnswers", JSONArray(item.essayAnswers))
+                put("essayAnsweredCount", item.essayAnsweredCount)
                 put("score", item.score)
                 put("correctCount", item.correctCount)
                 put("wrongCount", item.wrongCount)
@@ -159,15 +183,27 @@ object LiveScoreSyncClient {
     private fun parseObj(obj: JSONObject, fallbackId: String): LiveSubmissionItem? {
         val name = obj.optString("studentName", "").trim()
         if (name.isBlank()) return null
+        val pack = ExamPacksCatalog.getPack(obj.optString("examId"))
         val ansArr = obj.optJSONArray("answers")
-        val answers = List(ExamProgress.TOTAL_QUESTIONS) { idx ->
+        val answers = List(pack.mcqCount) { idx ->
             OptionKey.fromCode(ansArr?.optString(idx))?.code ?: ""
+        }
+        val essayArr = obj.optJSONArray("essayAnswers")
+        val essayAnswers = List(pack.essayCount) { idx ->
+            essayArr?.optString(idx).orEmpty().take(2000)
         }
         return LiveSubmissionItem(
             id = obj.optString("id", fallbackId).ifBlank { fallbackId },
+            examId = pack.id,
+            examTitle = obj.optString("examTitle", pack.shortLabel).ifBlank { pack.shortLabel },
+            mcqCount = pack.mcqCount,
+            essayCount = pack.essayCount,
+            maxPgScore = pack.maxPgScore,
             studentName = name.take(80),
             studentNumber = obj.optString("studentNumber", "").take(30),
             answers = answers,
+            essayAnswers = essayAnswers,
+            essayAnsweredCount = essayAnswers.count { it.isNotBlank() },
             score = obj.optInt("score", 0),
             correctCount = obj.optInt("correctCount", 0),
             wrongCount = obj.optInt("wrongCount", 0),

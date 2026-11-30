@@ -112,10 +112,11 @@ fun StudentExamApp() {
                             syncState = syncState,
                             preferences = preferences,
                             teacherPortalState = teacherPortalState,
+                            onSelectPack = viewModel::selectExamPack,
                             onUpdateName = viewModel::updateStudentName,
                             onUpdateNumber = viewModel::updateStudentNumber,
                             onStartOrResume = viewModel::startOrResumeExam,
-                            onStartFresh = viewModel::startFreshExam,
+                            onStartFresh = { viewModel.startFreshExam() },
                             onOpenAttempt = viewModel::openAttemptResult,
                             onDeleteAttempt = viewModel::deleteAttempt,
                             onSetTextScale = viewModel::setTextScale,
@@ -134,6 +135,7 @@ fun StudentExamApp() {
                             syncState = syncState,
                             preferences = preferences,
                             onSelectAnswer = viewModel::selectAnswer,
+                            onUpdateEssayAnswer = viewModel::updateEssayAnswer,
                             onToggleFlag = viewModel::toggleFlagQuestion,
                             onGoToQuestion = viewModel::goToQuestion,
                             onExitToCover = viewModel::exitQuizToCover,
@@ -145,8 +147,9 @@ fun StudentExamApp() {
                         ExamResultScreen(
                             attempt = currentRoute.attempt,
                             syncState = syncState,
-                            onRetakeExam = viewModel::startFreshExam,
-                            onBackToCover = viewModel::backToCoverFromResult
+                            onRetakeExam = { viewModel.startFreshExam(currentRoute.attempt.examId) },
+                            onBackToCover = viewModel::backToCoverFromResult,
+                            onShowMessage = viewModel::showActionMessage
                         )
                     }
                 }

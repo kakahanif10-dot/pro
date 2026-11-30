@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,6 +51,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -74,19 +76,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.ExamPreferences
-import com.example.data.ExamQuestionBank
 import com.example.model.CloudSyncState
-import com.example.model.ExamProgress
 import com.example.model.OptionKey
+import com.example.model.QuestionType
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmberTertiary
 import com.example.ui.theme.EmeraldCorrect
 import com.example.ui.theme.EmeraldCorrectContainer
+import com.example.ui.theme.IndigoContainer
 import com.example.ui.theme.OnAmberContainer
 import com.example.ui.theme.OnEmeraldCorrectContainer
+import com.example.ui.theme.OnIndigoContainer
 
 private enum class QuestionMapFilter(val label: String) {
-    ALL("Semua (50)"),
+    ALL("Semua"),
     UNANSWERED("Belum Dijawab"),
     FLAGGED("Ragu-ragu")
 }
@@ -98,6 +101,7 @@ fun ExamQuizScreen(
     syncState: CloudSyncState,
     preferences: ExamPreferences,
     onSelectAnswer: (Int, OptionKey) -> Unit,
+    onUpdateEssayAnswer: (Int, String) -> Unit,
     onToggleFlag: (Int) -> Unit,
     onGoToQuestion: (Int) -> Unit,
     onExitToCover: () -> Unit,
@@ -105,10 +109,14 @@ fun ExamQuizScreen(
 ) {
     BackHandler { onExitToCover() }
 
-    val questionIndex = (activeExam.currentQuestion - 1).coerceIn(0, ExamProgress.TOTAL_QUESTIONS - 1)
-    val question = ExamQuestionBank.questions[questionIndex]
-    val passage = question.passageId?.let { ExamQuestionBank.passages[it] }
-    val selectedOption = OptionKey.fromCode(activeExam.answers.getOrNull(questionIndex))
+    val pack = activeExam.activePack
+    val questionIndex = (activeExam.currentQuestion - 1).coerceIn(0, pack.totalQuestions - 1)
+    val question = pack.questions[questionIndex]
+    val passage = question.passageId?.let { pack.passages[it] }
+    val isEssay = question.type == QuestionType.ESSAY
+    val essayIdx = if (isEssay) question.number - pack.mcqCount - 1 else -1
+    val essayValue = if (isEssay) activeExam.essayAnswers.getOrNull(essayIdx).orEmpty() else ""
+    val selectedOption = if (!isEssay) OptionKey.fromCode(activeExam.answers.getOrNull(questionIndex)) else null
     val isFlagged = activeExam.flaggedQuestions.contains(question.number)
 
     var passageExpanded by remember(question.passageId) { mutableStateOf(true) }
@@ -121,6 +129,13 @@ fun ExamQuizScreen(
         val targetIndex = (question.number - 2).coerceAtLeast(0)
         stripListState.animateScrollToItem(targetIndex)
     }
+
+    fun isItemAnswered(qNum: Int, type: QuestionType): Boolean =
+        if (type == QuestionType.ESSAY) {
+            activeExam.essayAnswers.getOrNull(qNum - pack.mcqCount - 1).orEmpty().isNotBlank()
+        } else {
+            OptionKey.fromCode(activeExam.answers.getOrNull(qNum - 1)) != null
+        }
 
     Scaffold(
         topBar = {
@@ -211,7 +226,7 @@ fun ExamQuizScreen(
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    if (activeExam.answeredCount == ExamProgress.TOTAL_QUESTIONS) {
+                    if (activeExam.answeredCount == pack.totalQuestions) {
                         Surface(
                             shape = MaterialTheme.shapes.small,
                             color = EmeraldCorrectContainer,
@@ -234,7 +249,7 @@ fun ExamQuizScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Seluruh 50 soal terjawab! Ketuk untuk lihat skor",
+                                    text = "Seluruh ${pack.totalQuestions} soal terjawab! Ketuk untuk lihat skor PG",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = OnEmeraldCorrectContainer
@@ -297,7 +312,7 @@ fun ExamQuizScreen(
                             Text("Ragu")
                         }
 
-                        if (question.number < ExamProgress.TOTAL_QUESTIONS) {
+                        if (question.number < pack.totalQuestions) {
                             Button(
                                 onClick = { onGoToQuestion(question.number + 1) },
                                 shape = MaterialTheme.shapes.medium,
@@ -353,7 +368,6 @@ fun ExamQuizScreen(
                     .widthIn(max = 640.dp)
                     .align(Alignment.TopCenter)
             ) {
-                // Progress & Quick Question Strip
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 1.dp,
@@ -368,19 +382,19 @@ fun ExamQuizScreen(
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
                         ) {
                             Text(
-                                text = "Soal ${question.number} dari ${ExamProgress.TOTAL_QUESTIONS}",
+                                text = "Soal ${question.number} dari ${pack.totalQuestions}${if (isEssay) " (Uraian)" else ""}",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "${activeExam.answeredCount}/50 Terjawab",
+                                text = "${activeExam.answeredCount}/${pack.totalQuestions} Terjawab",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
                         LinearProgressIndicator(
-                            progress = { activeExam.answeredCount / ExamProgress.TOTAL_QUESTIONS.toFloat() },
+                            progress = { activeExam.answeredCount / pack.totalQuestions.toFloat() },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp)
@@ -395,11 +409,9 @@ fun ExamQuizScreen(
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(ExamQuestionBank.questions, key = { it.number }) { q ->
+                            items(pack.questions, key = { it.number }) { q ->
                                 val isCurrent = q.number == question.number
-                                val isAnswered = OptionKey.fromCode(
-                                    activeExam.answers.getOrNull(q.number - 1)
-                                ) != null
+                                val isAnswered = isItemAnswered(q.number, q.type)
                                 val isQFlagged = activeExam.flaggedQuestions.contains(q.number)
 
                                 val pillBg = when {
@@ -440,7 +452,6 @@ fun ExamQuizScreen(
                     }
                 }
 
-                // Scrollable Question Body
                 Column(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier
@@ -457,7 +468,6 @@ fun ExamQuizScreen(
                         )
                     }
 
-                    // Question Prompt Card
                     Surface(
                         shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surface,
@@ -472,13 +482,13 @@ fun ExamQuizScreen(
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer
+                                    color = if (isEssay) IndigoContainer else MaterialTheme.colorScheme.primaryContainer
                                 ) {
                                     Text(
-                                        text = "Pertanyaan #${question.number}",
+                                        text = if (isEssay) "Uraian #${question.number}" else "Pertanyaan #${question.number}",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        color = if (isEssay) OnIndigoContainer else MaterialTheme.colorScheme.onPrimaryContainer,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
@@ -522,18 +532,69 @@ fun ExamQuizScreen(
                         }
                     }
 
-                    // 4 Multiple-Choice Options (a, b, c, d)
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OptionKey.entries.forEach { optionKey ->
-                            val optionText = question.options[optionKey].orEmpty()
-                            val isSelected = selectedOption == optionKey
-                            OptionCard(
-                                optionKey = optionKey,
-                                text = optionText,
-                                selected = isSelected,
-                                textScale = preferences.textScale,
-                                onClick = { onSelectAnswer(question.number, optionKey) }
-                            )
+                    if (isEssay) {
+                        Surface(
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(16.dp)
+                            ) {
+                                Text(
+                                    text = "Jawaban Uraian (Bahasa Inggris)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                OutlinedTextField(
+                                    value = essayValue,
+                                    onValueChange = { onUpdateEssayAnswer(question.number, it) },
+                                    placeholder = { Text("Write your English answer clearly here...") },
+                                    minLines = 5,
+                                    maxLines = 12,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 140.dp)
+                                        .testTag("essay_answer_input")
+                                )
+                                val wordCount = essayValue.trim()
+                                    .takeIf { it.isNotEmpty() }
+                                    ?.split(Regex("\\s+"))
+                                    ?.size ?: 0
+                                Row(
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "Tersimpan otomatis di perangkat",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "$wordCount kata",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OptionKey.entries.forEach { optionKey ->
+                                val optionText = question.options[optionKey].orEmpty()
+                                val isSelected = selectedOption == optionKey
+                                OptionCard(
+                                    optionKey = optionKey,
+                                    text = optionText,
+                                    selected = isSelected,
+                                    textScale = preferences.textScale,
+                                    onClick = { onSelectAnswer(question.number, optionKey) }
+                                )
+                            }
                         }
                     }
 
@@ -545,14 +606,18 @@ fun ExamQuizScreen(
 
     if (showQuestionMapSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val filteredQuestions = remember(mapFilter, activeExam.answers, activeExam.flaggedQuestions) {
-            ExamQuestionBank.questions.filter { q ->
+        val filteredQuestions = remember(
+            mapFilter,
+            activeExam.answers,
+            activeExam.essayAnswers,
+            activeExam.flaggedQuestions,
+            pack.id
+        ) {
+            pack.questions.filter { q ->
                 when (mapFilter) {
                     QuestionMapFilter.ALL -> true
-                    QuestionMapFilter.UNANSWERED ->
-                        OptionKey.fromCode(activeExam.answers.getOrNull(q.number - 1)) == null
-                    QuestionMapFilter.FLAGGED ->
-                        activeExam.flaggedQuestions.contains(q.number)
+                    QuestionMapFilter.UNANSWERED -> !isItemAnswered(q.number, q.type)
+                    QuestionMapFilter.FLAGGED -> activeExam.flaggedQuestions.contains(q.number)
                 }
             }
         }
@@ -575,11 +640,11 @@ fun ExamQuizScreen(
                 ) {
                     Column {
                         Text(
-                            text = "Peta 50 Soal Ujian",
+                            text = "Peta ${pack.totalQuestions} Soal",
                             style = MaterialTheme.typography.titleLarge
                         )
                         Text(
-                            text = "${activeExam.answeredCount}/50 Terjawab • ${activeExam.flaggedQuestions.size} Ragu-ragu",
+                            text = "${activeExam.answeredCount}/${pack.totalQuestions} Terjawab • ${activeExam.flaggedQuestions.size} Ragu-ragu",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -601,10 +666,11 @@ fun ExamQuizScreen(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     QuestionMapFilter.entries.forEach { filter ->
+                        val label = if (filter == QuestionMapFilter.ALL) "Semua (${pack.totalQuestions})" else filter.label
                         FilterChip(
                             selected = mapFilter == filter,
                             onClick = { mapFilter = filter },
-                            label = { Text(filter.label, style = MaterialTheme.typography.labelSmall) }
+                            label = { Text(label, style = MaterialTheme.typography.labelSmall) }
                         )
                     }
                 }
@@ -635,18 +701,24 @@ fun ExamQuizScreen(
                     ) {
                         items(filteredQuestions, key = { it.number }) { q ->
                             val isCurrent = q.number == question.number
-                            val ans = OptionKey.fromCode(activeExam.answers.getOrNull(q.number - 1))
+                            val ans = if (q.type == QuestionType.ESSAY) null else OptionKey.fromCode(activeExam.answers.getOrNull(q.number - 1))
+                            val answered = isItemAnswered(q.number, q.type)
                             val flagged = activeExam.flaggedQuestions.contains(q.number)
 
                             val bg = when {
                                 flagged -> AmberContainer
-                                ans != null -> MaterialTheme.colorScheme.primaryContainer
+                                answered -> MaterialTheme.colorScheme.primaryContainer
                                 else -> MaterialTheme.colorScheme.surfaceVariant
                             }
                             val fg = when {
                                 flagged -> OnAmberContainer
-                                ans != null -> MaterialTheme.colorScheme.onPrimaryContainer
+                                answered -> MaterialTheme.colorScheme.onPrimaryContainer
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                            val label = when {
+                                q.type == QuestionType.ESSAY && answered -> "${q.number}.✎"
+                                ans != null -> "${q.number}.${ans.code}"
+                                else -> "${q.number}"
                             }
 
                             Surface(
@@ -665,7 +737,7 @@ fun ExamQuizScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
-                                        text = if (ans != null) "${q.number}.${ans.code}" else "${q.number}",
+                                        text = label,
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = fg
@@ -680,14 +752,14 @@ fun ExamQuizScreen(
     }
 
     if (showSubmitDialog) {
-        val unansweredCount = ExamProgress.TOTAL_QUESTIONS - activeExam.answeredCount
+        val unansweredCount = pack.totalQuestions - activeExam.answeredCount
         val firstEmpty = activeExam.firstUnansweredNumber
         AlertDialog(
             onDismissRequest = { showSubmitDialog = false },
             title = {
                 Text(
                     text = if (unansweredCount == 0) {
-                        "Kumpulkan Semua 50 Jawaban?"
+                        "Kumpulkan Semua ${pack.totalQuestions} Jawaban?"
                     } else {
                         "Masih Ada $unansweredCount Soal Kosong"
                     }
@@ -696,9 +768,9 @@ fun ExamQuizScreen(
             text = {
                 Text(
                     text = if (unansweredCount == 0) {
-                        "Seluruh 50 soal sudah terjawab. Skor akhirmu akan langsung muncul setelah dikumpulkan."
+                        "Seluruh ${pack.totalQuestions} soal pada paket ${pack.shortLabel} sudah terjawab. Skor PG akhirmu akan langsung muncul setelah dikumpulkan."
                     } else {
-                        "Kamu baru menjawab ${activeExam.answeredCount} dari 50 soal. Disarankan melengkapi seluruh soal sebelum mengumpulkan agar skor maksimal."
+                        "Kamu baru menjawab ${activeExam.answeredCount} dari ${pack.totalQuestions} soal. Disarankan melengkapi seluruh soal sebelum mengumpulkan."
                     }
                 )
             },
@@ -711,7 +783,7 @@ fun ExamQuizScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldCorrect),
                     modifier = Modifier.testTag("confirm_submit_exam_button")
                 ) {
-                    Text(if (unansweredCount == 0) "Lihat Skor" else "Tetap Kumpulkan")
+                    Text(if (unansweredCount == 0) "Lihat Skor PG" else "Tetap Kumpulkan")
                 }
             },
             dismissButton = {

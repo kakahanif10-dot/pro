@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Assignment
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.BookmarkAdded
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -78,10 +79,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.ExamPacksCatalog
 import com.example.data.ExamPreferences
-import com.example.data.ExamQuestionBank
 import com.example.model.CloudSyncState
 import com.example.model.ExamAttempt
+import com.example.model.ExamPack
 import com.example.model.ExamProgress
 import com.example.model.UiState
 import com.example.ui.theme.AmberContainer
@@ -108,6 +110,7 @@ fun ExamCoverScreen(
     syncState: CloudSyncState,
     preferences: ExamPreferences,
     teacherPortalState: TeacherPortalUiState,
+    onSelectPack: (String) -> Unit,
     onUpdateName: (String) -> Unit,
     onUpdateNumber: (String) -> Unit,
     onStartOrResume: () -> Unit,
@@ -129,6 +132,7 @@ fun ExamCoverScreen(
     var showTeacherSheet by remember { mutableStateOf(false) }
     var attemptPendingDelete by remember { mutableStateOf<ExamAttempt?>(null) }
 
+    val pack = activeExam.activePack
     val hasInProgressDraft = activeExam.status == ExamProgress.STATUS_IN_PROGRESS &&
         activeExam.answeredCount > 0
     val firstName = activeExam.studentName.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
@@ -166,7 +170,7 @@ fun ExamCoverScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "SMPIT Bina Salam • Offline Ready",
+                                text = "Semester 1 • Kelas VII, VIII & IX",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -210,7 +214,7 @@ fun ExamCoverScreen(
                     .widthIn(max = 620.dp)
                     .align(Alignment.TopCenter)
             ) {
-                // Colourful White Student Hero Card
+                // Hero Card
                 item {
                     Card(
                         shape = MaterialTheme.shapes.large,
@@ -227,7 +231,7 @@ fun ExamCoverScreen(
                                     color = IndigoContainer
                                 ) {
                                     Text(
-                                        text = "KELAS IX / FASE D • SEMESTER GANJIL",
+                                        text = "${pack.gradeTag} • SEMESTER 1",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = OnIndigoContainer,
@@ -249,7 +253,7 @@ fun ExamCoverScreen(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "SMPIT Bina Salam • Tahun Ajaran 2026/2027 • Kerjakan dengan tenang dan teliti. Progres tersimpan otomatis di perangkatmu.",
+                                    text = "SMPIT Bina Salam • Tahun Ajaran 2026/2027 • Pilih paket soal sesuai kelasmu di bawah ini.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -262,7 +266,11 @@ fun ExamCoverScreen(
                                 ) {
                                     PastelInfoChip(
                                         icon = Icons.Rounded.Assignment,
-                                        label = "50 Pilihan Ganda",
+                                        label = if (pack.essayCount > 0) {
+                                            "${pack.mcqCount} PG + ${pack.essayCount} Uraian"
+                                        } else {
+                                            "${pack.mcqCount} Pilihan Ganda"
+                                        },
                                         containerColor = SkyContainer,
                                         contentColor = OnSkyContainer
                                     )
@@ -274,7 +282,11 @@ fun ExamCoverScreen(
                                     )
                                     PastelInfoChip(
                                         icon = Icons.Rounded.Stars,
-                                        label = "2 Poin / Soal",
+                                        label = if (pack.essayCount > 0) {
+                                            "PG ${pack.maxPgScore} + Uraian ${pack.maxEssayScore}"
+                                        } else {
+                                            "${pack.pointsPerMcq} Poin / Soal"
+                                        },
                                         containerColor = EmeraldCorrectContainer,
                                         contentColor = OnEmeraldCorrectContainer
                                     )
@@ -289,6 +301,50 @@ fun ExamCoverScreen(
                                         }
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // 4-Paket Menu Pilihan Kelas & Soal
+                item {
+                    Card(
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(18.dp)
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Pilih Paket Soal & Kelas",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "4 Pilihan Tersedia",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SkyPrimary
+                                )
+                            }
+
+                            ExamPacksCatalog.allPacks.forEach { candidate ->
+                                val isSelected = candidate.id == pack.id
+                                val draftCount = activeExam.progressCountByExam[candidate.id] ?: 0
+                                ExamPackOptionCard(
+                                    pack = candidate,
+                                    selected = isSelected,
+                                    draftCount = draftCount,
+                                    onClick = { onSelectPack(candidate.id) }
+                                )
                             }
                         }
                     }
@@ -336,7 +392,7 @@ fun ExamCoverScreen(
                             OutlinedTextField(
                                 value = activeExam.studentNumber,
                                 onValueChange = onUpdateNumber,
-                                label = { Text("No. Absen / Kelas (Opsional)") },
+                                label = { Text("No. Absen / Kelas") },
                                 placeholder = { Text("Contoh: 14 / IX-A") },
                                 leadingIcon = {
                                     Icon(Icons.Rounded.Badge, contentDescription = null)
@@ -359,12 +415,12 @@ fun ExamCoverScreen(
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Text(
-                                                text = "Progres Terakhir",
+                                                text = "Progres (${pack.shortLabel})",
                                                 style = MaterialTheme.typography.titleSmall,
                                                 color = OnSkyContainer
                                             )
                                             Text(
-                                                text = "${activeExam.answeredCount} / 50 Soal • ${formatTimer(activeExam.remainingSeconds)}",
+                                                text = "${activeExam.answeredCount} / ${pack.totalQuestions} Soal • ${formatTimer(activeExam.remainingSeconds)}",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = if (activeExam.remainingSeconds < 0L) Color(0xFFDC2626) else SkyPrimary,
                                                 fontWeight = FontWeight.Bold
@@ -372,7 +428,7 @@ fun ExamCoverScreen(
                                         }
                                         Spacer(modifier = Modifier.height(8.dp))
                                         LinearProgressIndicator(
-                                            progress = { activeExam.answeredCount / 50f },
+                                            progress = { activeExam.answeredCount / pack.totalQuestions.toFloat() },
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(8.dp)
@@ -407,9 +463,9 @@ fun ExamCoverScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = if (hasInProgressDraft) {
-                                        "Lanjutkan Ujian (${activeExam.answeredCount}/50)"
+                                        "Lanjutkan ${pack.shortLabel} (${activeExam.answeredCount}/${pack.totalQuestions})"
                                     } else {
-                                        "Mulai Mengerjakan Soal"
+                                        "Mulai Ujian • ${pack.shortLabel}"
                                     },
                                     style = MaterialTheme.typography.labelLarge
                                 )
@@ -440,7 +496,7 @@ fun ExamCoverScreen(
                     }
                 }
 
-                // Petunjuk Umum (exact 4 items from PDF)
+                // Petunjuk Umum
                 item {
                     Card(
                         shape = MaterialTheme.shapes.large,
@@ -465,7 +521,7 @@ fun ExamCoverScreen(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Text(
-                                        text = "Petunjuk Umum",
+                                        text = "Petunjuk Umum (${pack.shortLabel})",
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                 }
@@ -479,7 +535,7 @@ fun ExamCoverScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                     modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp)
                                 ) {
-                                    ExamQuestionBank.generalInstructions.forEachIndexed { idx, line ->
+                                    pack.generalInstructions.forEachIndexed { idx, line ->
                                         val badgeBg = when (idx % 4) {
                                             0 -> SkyContainer
                                             1 -> IndigoContainer
@@ -599,7 +655,7 @@ fun ExamCoverScreen(
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = "Setelah menyelesaikan seluruh 50 soal, skormu akan otomatis tercatat di sini.",
+                                            text = "Setelah menyelesaikan soal, nilai PG dan bukti PDF akan tersedia di sini.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -701,7 +757,7 @@ fun ExamCoverScreen(
             onDismissRequest = { showResetConfirmDialog = false },
             title = { Text("Mulai Ulang Ujian?") },
             text = {
-                Text("Semua ${activeExam.answeredCount} jawaban sementara pada sesi ini akan dihapus dan waktu direset ke 90 menit.")
+                Text("Semua ${activeExam.answeredCount} jawaban sementara pada paket ${pack.shortLabel} akan dihapus dan waktu direset ke 90 menit.")
             },
             confirmButton = {
                 Button(
@@ -723,11 +779,12 @@ fun ExamCoverScreen(
     }
 
     attemptPendingDelete?.let { attempt ->
+        val aPack = ExamPacksCatalog.getPack(attempt.examId)
         AlertDialog(
             onDismissRequest = { attemptPendingDelete = null },
             title = { Text("Hapus Riwayat Skor?") },
             text = {
-                Text("Riwayat skor ${attempt.score}/100 milik ${attempt.studentName} akan dihapus dari perangkat.")
+                Text("Riwayat skor PG ${attempt.score}/${aPack.maxPgScore} milik ${attempt.studentName} akan dihapus dari perangkat.")
             },
             confirmButton = {
                 Button(
@@ -747,6 +804,7 @@ fun ExamCoverScreen(
             }
         )
     }
+
     if (showTeacherSheet) {
         TeacherScoreboardSheet(
             submissions = teacherPortalState.submissions,
@@ -761,6 +819,90 @@ fun ExamCoverScreen(
                 onCloseTeacherPortal()
             }
         )
+    }
+}
+
+@Composable
+private fun ExamPackOptionCard(
+    pack: ExamPack,
+    selected: Boolean,
+    draftCount: Int,
+    onClick: () -> Unit
+) {
+    val (badgeBg, badgeFg) = when (pack.order) {
+        1 -> SkyContainer to OnSkyContainer
+        2 -> IndigoContainer to OnIndigoContainer
+        3 -> EmeraldCorrectContainer to OnEmeraldCorrectContainer
+        else -> AmberContainer to OnAmberContainer
+    }
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) SkyPrimary else MaterialTheme.colorScheme.outlineVariant
+        ),
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("pack_card_${pack.id}")
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(14.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Surface(shape = CircleShape, color = badgeBg) {
+                    Text(
+                        text = pack.badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = badgeFg,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = pack.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = if (draftCount > 0) {
+                        "${pack.subtitle} • Progres $draftCount/${pack.totalQuestions}"
+                    } else {
+                        pack.subtitle
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Surface(
+                shape = CircleShape,
+                color = if (selected) SkyPrimary else MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.size(28.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (selected) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = "Dipilih",
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    } else {
+                        Text(
+                            text = "${pack.order}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -804,9 +946,15 @@ private fun AttemptHistoryCard(
     onOpen: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val pack = ExamPacksCatalog.getPack(attempt.examId)
     val dateFormatter = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID")) }
     val dateText = attempt.completedAt?.toDate()?.let { dateFormatter.format(it) } ?: "Baru saja"
-    val scorePassed = attempt.score >= 70L
+    val scorePassed = if (pack.essayCount > 0) attempt.score >= 28L else attempt.score >= 70L
+    val detailLine = if (pack.essayCount > 0) {
+        "PG ${attempt.correctCount}/${pack.mcqCount} (${attempt.score}/${pack.maxPgScore}) • Uraian ${attempt.essayAnsweredCount}/${pack.essayCount}"
+    } else {
+        "${attempt.correctCount}/${pack.mcqCount} Benar • ${formatDurationIndonesian(attempt.durationSeconds)}"
+    }
 
     Card(
         shape = MaterialTheme.shapes.large,
@@ -840,14 +988,14 @@ private fun AttemptHistoryCard(
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = attempt.studentName.ifBlank { "Siswa Kelas IX" },
+                    text = "${attempt.studentName.ifBlank { "Siswa" }} (${pack.shortLabel})",
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${attempt.correctCount}/50 Benar • ${formatDurationIndonesian(attempt.durationSeconds)}",
+                    text = detailLine,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (scorePassed) EmeraldCorrect else MaterialTheme.colorScheme.tertiary,
                     fontWeight = FontWeight.SemiBold

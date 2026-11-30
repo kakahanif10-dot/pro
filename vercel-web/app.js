@@ -1239,13 +1239,7 @@ function renderResult() {
           <div class="stat-box s4"><div class="stat-val">${formatTimer(att.durationSeconds)}</div><div class="stat-lbl">Durasi</div></div>
         </div>
 
-        <p class="ss-hint">📸 ${
-          hasEssay
-            ? "Skor di atas hanya Nilai PG. Download PDF (Benar/Salah PG + Uraian) atau screenshot Uraian di bawah."
-            : "Download PDF Bukti Benar/Salah (1–50) di bawah atau screenshot kartu skor ini untuk guru."
-        }</p>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;">
           <button class="btn btn-outline" id="btn-result-cover">Beranda</button>
           <button class="btn btn-primary" id="btn-result-retake">Kerjakan Lagi</button>
         </div>
@@ -1253,82 +1247,75 @@ function renderResult() {
 
       <section class="essay-proof-card" id="essay-screenshot-card">
         <div class="hero-ribbon"></div>
+        <span class="essay-score-pill" style="margin-top:4px;">📄 MENU DOWNLOAD PDF &amp; GRUP WA (${escapeHtml(pack.shortLabel)})</span>
+        <h3 class="card-title" style="margin-bottom:4px;">Download PDF &amp; Arahan Upload Grup WA</h3>
+        <p style="margin:0 0 12px;font-size:12.5px;color:var(--ink-muted);line-height:1.45;">
+          ${
+            hasEssay
+              ? `Skor di atas hanya Nilai PG (${att.score}/${pack.maxPgScore}). Unduh file PDF berisi <strong>Benar / Salah PG (1–${pack.mcqCount})</strong> dan <strong>Jawaban Uraian (21–25)</strong> untuk dikirim ke Grup WA Guru.`
+              : `Unduh file PDF berisi identitas siswa, Skor PG (${att.score}/${pack.maxPgScore}), serta rincian status <strong>Benar / Salah / Kosong</strong> soal nomor 1–${pack.mcqCount} untuk dikirim ke Grup WA Guru.`
+          }
+        </p>
+
         ${
           hasEssay
             ? `
-            <span class="essay-score-pill" style="margin-top:4px;">✍️ BUKTI PDF (BENAR/SALAH PG + URAIAN 21–25)</span>
-            <h3 class="card-title" style="margin-bottom:4px;">Lembar Bukti Jawaban Uraian &amp; PDF</h3>
-            <p style="margin:0 0 8px;font-size:12.5px;color:var(--ink-muted);line-height:1.45;">
-              Skor di atas hanya Nilai PG (${att.score}/${pack.maxPgScore}). Rincian Benar/Salah PG (1–${pack.mcqCount}) dan jawaban Uraian (21–25) tersedia di PDF agar guru menilai uraianmu secara langsung.
-            </p>
-
-            <div class="ss-identity-box" style="margin:8px 0;">
-              <div class="ss-row">
-                <span class="ss-label">Nama / Absen</span>
-                <span class="ss-val">${escapeHtml(att.studentName || "Siswa")}${att.studentNumber ? ` (${escapeHtml(att.studentNumber)})` : ""}</span>
-              </div>
-              <div class="ss-row">
-                <span class="ss-label">Paket &amp; Skor PG</span>
-                <span class="ss-val">${escapeHtml(pack.shortLabel)} • PG ${att.score}/${pack.maxPgScore}</span>
-              </div>
-            </div>
-
-            <div class="essay-proof-list">
-              ${essayQuestions
-                .map((q) => {
-                  const essayIdx = q.number - pack.mcqCount - 1;
-                  const essayText = (att.essayAnswers?.[essayIdx] || "").trim();
-                  return `
-                    <div class="essay-proof-item">
-                      <div class="essay-proof-q">${q.number}. ${escapeHtml(q.prompt)}</div>
-                      <div class="essay-proof-a ${essayText ? "" : "empty"}">${escapeHtml(essayText || "(Tidak dijawab / Kosong)")}</div>
-                    </div>
-                  `;
-                })
-                .join("")}
-            </div>
-
-            <div class="essay-proof-actions">
-              <button type="button" class="btn btn-outline" id="btn-essay-fullscreen">📸 Layar Penuh SS</button>
-              <button type="button" class="btn btn-primary" id="btn-download-essay-pdf">📄 Download PDF Hasil</button>
+            <div class="essay-proof-actions" style="margin-top:0;margin-bottom:12px;">
+              <button type="button" class="btn btn-primary" id="btn-download-essay-pdf">📄 Download PDF (PG + Uraian)</button>
+              <button type="button" class="btn btn-outline" id="btn-essay-fullscreen">📸 Layar Penuh Uraian</button>
             </div>
           `
             : `
-            <span class="essay-score-pill" style="margin-top:4px;">📄 BUKTI PDF BENAR / SALAH PG (NO. 1–${pack.mcqCount})</span>
-            <h3 class="card-title" style="margin-bottom:4px;">Download PDF Rekap Benar &amp; Salah</h3>
-            <p style="margin:0 0 12px;font-size:12.5px;color:var(--ink-muted);line-height:1.45;">
-              File PDF berisi identitas lengkap, Skor PG (${att.score}/${pack.maxPgScore}), serta rincian status <strong>Benar / Salah / Kosong</strong> untuk soal nomor 1–${pack.mcqCount}.
-            </p>
-            <button type="button" class="btn btn-primary" id="btn-download-essay-pdf">📄 Download PDF (Benar/Salah 1–${pack.mcqCount})</button>
+            <button type="button" class="btn btn-primary" id="btn-download-essay-pdf" style="margin-bottom:12px;">📄 Download PDF (Benar/Salah 1–${pack.mcqCount})</button>
           `
         }
 
-        <div class="upload-guide-box ${state.pdfDownloaded ? "downloaded" : ""}">
+        <div class="upload-guide-box ${state.pdfDownloaded ? "downloaded" : ""}" style="margin-top:0;">
           <h4 class="upload-guide-title">
-            ${state.pdfDownloaded ? "✅ PDF Berhasil Diunduh! Lanjutkan Langkah Berikut:" : "📌 Arahan Upload ke Grup Guru & Absen:"}
+            ${state.pdfDownloaded ? "✅ PDF Berhasil Diunduh! Lanjutkan ke Grup WA:" : "📌 Arahan Upload ke Grup WA & Absen:"}
           </h4>
           <div class="upload-step">
             <span class="upload-step-num">1</span>
-            <span>${
-              hasEssay
-                ? "<strong>Download PDF Hasil</strong> di atas (berisi Benar/Salah PG + Uraian) atau klik <strong>Layar Penuh SS</strong> untuk screenshot jawaban no. 21–25."
-                : "<strong>Download PDF Hasil</strong> di atas (berisi Skor PG + Benar/Salah nomor 1–50) atau screenshot kartu Skor PG."
-            }</span>
+            <span>Klik tombol <strong>Download PDF</strong> di atas untuk menyimpan file hasil (${hasEssay ? "Benar/Salah PG + Uraian" : `Benar/Salah 1–${pack.mcqCount}`}).</span>
           </div>
           <div class="upload-step">
             <span class="upload-step-num">2</span>
-            <span><strong>Upload file PDF</strong> beserta screenshot Skor PG ke <strong>Grup Guru</strong> (WhatsApp/Grup Kelas).</span>
+            <span><strong>Upload file PDF</strong> tersebut ke <strong>Grup WA Guru</strong> sesuai kelas masing-masing.</span>
           </div>
           <div class="upload-step">
             <span class="upload-step-num">3</span>
-            <span><strong>Isi absen kehadiran</strong> di grup agar ${
+            <span><strong>Isi absen kehadiran</strong> di <strong>Grup WA</strong> agar ${
               hasEssay ? "guru langsung menilai uraian dan merekap nilai akhirmu." : "nilai segera direkap oleh guru."
             }</span>
           </div>
           <button type="button" class="btn btn-mint" id="btn-copy-attendance" style="margin-top:4px;min-height:42px;font-size:13.5px;">
-            📋 Salin Format Absen &amp; Konfirmasi ke Grup
+            📋 Salin Format Absen Grup WA
           </button>
         </div>
+
+        ${
+          hasEssay
+            ? `
+            <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--outline-soft);">
+              <div style="font-size:12.5px;font-weight:800;color:var(--indigo);margin-bottom:6px;">✍️ Lembar Jawaban Uraian (No. 21–25 • Dinilai Guru Sendiri)</div>
+              <div class="essay-proof-list" style="margin-top:6px;">
+                ${essayQuestions
+                  .map((q) => {
+                    const essayIdx = q.number - pack.mcqCount - 1;
+                    const essayText = (att.essayAnswers?.[essayIdx] || "").trim();
+                    return `
+                      <div class="essay-proof-item">
+                        <div class="essay-proof-q">${q.number}. ${escapeHtml(q.prompt)}</div>
+                        <div class="essay-proof-a ${essayText ? "" : "empty"}">${escapeHtml(essayText || "(Tidak dijawab / Kosong)")}</div>
+                      </div>
+                    `;
+                  })
+                  .join("")}
+              </div>
+            </div>
+          `
+            : ""
+        }
       </section>
 
 

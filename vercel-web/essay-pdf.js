@@ -310,17 +310,17 @@ export function buildEssayPdfBytes({ attempt, pack }) {
 
   // Upload & Attendance reminder at the bottom (all 4 packages)
   ensureSpace(48);
-  drawTextLine("Arahan Upload ke Grup Guru & Absen:", {
+  drawTextLine("Arahan Upload ke Grup WA Guru & Absen:", {
     font: "F2",
     size: 10,
     rgb: "0.03 0.42 0.26"
   });
   drawTextLine(
-    "1. Upload file PDF hasil ini (beserta screenshot skor PG bila diminta) ke grup guru.",
+    "1. Upload file PDF hasil ini ke Grup WA Guru sesuai kelas masing-masing.",
     { font: "F1", size: 9.2, rgb: "0.22 0.28 0.34", leading: 3.8 }
   );
   drawTextLine(
-    "2. Setelah upload, segera isi absen kehadiran di grup agar nilai segera direkap oleh guru.",
+    "2. Setelah upload, segera isi absen kehadiran di Grup WA agar nilai segera direkap oleh guru.",
     { font: "F1", size: 9.2, rgb: "0.22 0.28 0.34", leading: 3.8 }
   );
 

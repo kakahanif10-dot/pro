@@ -46,13 +46,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.data.ExamQuestionBank
+import com.example.data.ExamPacksCatalog
 import com.example.data.LiveSubmissionItem
 import com.example.model.OptionKey
+import com.example.model.QuestionType
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.CoralContainer
 import com.example.ui.theme.EmeraldCorrectContainer
 import com.example.ui.theme.IndigoContainer
+import com.example.ui.theme.IndigoSecondary
 import com.example.ui.theme.OnAmberContainer
 import com.example.ui.theme.OnCoralContainer
 import com.example.ui.theme.OnEmeraldCorrectContainer
@@ -67,14 +69,15 @@ private enum class TeacherSortOption(val label: String) {
     NEWEST("Terbaru"),
     ARRIVAL("Urutan Submit (#1)"),
     ABSEN("No. Absen"),
-    SCORE("Nilai Tertinggi")
+    SCORE("Nilai PG Tertinggi")
 }
 
 private enum class TeacherRecapFilter(val label: String) {
-    ALL("Semua (50)"),
-    CORRECT("Benar"),
-    WRONG("Salah"),
-    EMPTY("Kosong")
+    ALL("Semua"),
+    CORRECT("Benar PG"),
+    WRONG("Salah PG"),
+    EMPTY("Kosong PG"),
+    ESSAY("Uraian")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,6 +95,7 @@ fun TeacherScoreboardSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var searchQuery by remember { mutableStateOf("") }
     var sortOption by remember { mutableStateOf(TeacherSortOption.NEWEST) }
+    var packFilter by remember { mutableStateOf("all") }
     var selectedStudentId by remember { mutableStateOf<String?>(null) }
     var detailFilter by remember { mutableStateOf(TeacherRecapFilter.ALL) }
 
@@ -102,19 +106,25 @@ fun TeacherScoreboardSheet(
         selectedStudentId?.let { id -> submissions.firstOrNull { it.id == id } }
     }
 
-    val total = submissions.size
-    val avg = if (total > 0) submissions.sumOf { it.score } / total else 0
-    val maxScore = submissions.maxOfOrNull { it.score } ?: 0
-    val fastest = submissions.minByOrNull { it.arrivalRank }
+    val packFiltered = remember(submissions, packFilter) {
+        if (packFilter == "all") submissions else submissions.filter { it.examId == packFilter }
+    }
+
+    val total = packFiltered.size
+    val avg = if (total > 0) packFiltered.sumOf { it.score } / total else 0
+    val maxScore = packFiltered.maxOfOrNull { it.score } ?: 0
+    val fastest = packFiltered.minByOrNull { it.arrivalRank }
     val fastestLabel = fastest?.let {
         if (it.studentNumber.isNotBlank()) it.studentNumber.substringBefore('/').trim()
         else it.studentName.substringBefore(' ')
     } ?: "—"
 
-    val filtered = remember(submissions, searchQuery, sortOption) {
+    val filtered = remember(packFiltered, searchQuery, sortOption) {
         val q = searchQuery.trim().lowercase()
-        val matched = if (q.isBlank()) submissions else submissions.filter {
-            it.studentName.lowercase().contains(q) || it.studentNumber.lowercase().contains(q)
+        val matched = if (q.isBlank()) packFiltered else packFiltered.filter {
+            it.studentName.lowercase().contains(q) ||
+                it.studentNumber.lowercase().contains(q) ||
+                it.examTitle.lowercase().contains(q)
         }
         when (sortOption) {
             TeacherSortOption.NEWEST -> matched.sortedByDescending { it.completedAtMs }
@@ -147,7 +157,7 @@ fun TeacherScoreboardSheet(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 640.dp)
+                    .heightIn(max = 660.dp)
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 24.dp)
                     .testTag("teacher_scoreboard_sheet")
@@ -207,7 +217,7 @@ fun TeacherScoreboardSheet(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     TeacherStatCell("Masuk", "$total", EmeraldCorrectContainer, OnEmeraldCorrectContainer, Modifier.weight(1f))
-                    TeacherStatCell("Rata-rata", "$avg", IndigoContainer, OnIndigoContainer, Modifier.weight(1f))
+                    TeacherStatCell("Rata PG", "$avg", IndigoContainer, OnIndigoContainer, Modifier.weight(1f))
                     TeacherStatCell("Tertinggi", "$maxScore", AmberContainer, OnAmberContainer, Modifier.weight(1f))
                     TeacherStatCell("#1 Tercepat", fastestLabel, CoralContainer, OnCoralContainer, Modifier.weight(1f))
                 }
@@ -215,12 +225,31 @@ fun TeacherScoreboardSheet(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Cari nama atau no. absen (mis. 15)...") },
+                    placeholder = { Text("Cari nama, no. absen, atau kelas...") },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                // Package Filter Chips
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        FilterChip(
+                            selected = packFilter == "all",
+                            onClick = { packFilter = "all" },
+                            label = { Text("Semua Paket") }
+                        )
+                    }
+                    items(ExamPacksCatalog.allPacks, key = { it.id }) { p ->
+                        FilterChip(
+                            selected = packFilter == p.id,
+                            onClick = { packFilter = p.id },
+                            label = { Text(p.shortLabel) }
+                        )
+                    }
+                }
+
+                // Sort Chips
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(TeacherSortOption.entries) { opt ->
                         FilterChip(
@@ -239,10 +268,10 @@ fun TeacherScoreboardSheet(
                     if (filtered.isEmpty()) {
                         item {
                             Text(
-                                text = if (total == 0) {
+                                text = if (submissions.isEmpty()) {
                                     "Belum ada murid yang submit ujian. Saat murid pertama selesai (misalnya absen 15), namanya akan langsung muncul di sini."
                                 } else {
-                                    "Tidak ada murid yang cocok dengan pencarian."
+                                    "Tidak ada murid yang cocok dengan filter atau pencarian."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -251,7 +280,9 @@ fun TeacherScoreboardSheet(
                         }
                     } else {
                         items(filtered, key = { it.id }) { item ->
-                            val pass = item.score >= 70
+                            val itemPack = ExamPacksCatalog.getPack(item.examId)
+                            val pgThreshold = (itemPack.maxPgScore * 0.7f)
+                            val pass = item.score >= pgThreshold
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -289,8 +320,13 @@ fun TeacherScoreboardSheet(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                        val essayText = if (itemPack.essayCount > 0) {
+                                            " • Uraian ${item.essayAnsweredCount}/${itemPack.essayCount}"
+                                        } else {
+                                            ""
+                                        }
                                         Text(
-                                            text = "${timeFmt.format(Date(item.completedAtMs))} • ${item.correctCount} B / ${item.wrongCount} S / ${item.unansweredCount} K • ${formatDurationIndonesian(item.durationSeconds)}",
+                                            text = "${itemPack.shortLabel} • ${item.correctCount} B / ${item.wrongCount} S / ${item.unansweredCount} K$essayText • ${formatDurationIndonesian(item.durationSeconds)}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -305,7 +341,7 @@ fun TeacherScoreboardSheet(
                                         modifier = Modifier.height(34.dp)
                                     ) {
                                         Text(
-                                            text = "Lihat 1–50",
+                                            text = "Lihat 1–${itemPack.totalQuestions}",
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -343,14 +379,26 @@ private fun TeacherStudentRecapView(
     onBack: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val filteredQuestions = remember(student.answers, detailFilter) {
-        ExamQuestionBank.questions.filter { q ->
-            val chosen = OptionKey.fromCode(student.answers.getOrNull(q.number - 1))
-            when (detailFilter) {
-                TeacherRecapFilter.ALL -> true
-                TeacherRecapFilter.CORRECT -> chosen == q.correctAnswer
-                TeacherRecapFilter.WRONG -> chosen != null && chosen != q.correctAnswer
-                TeacherRecapFilter.EMPTY -> chosen == null
+    val pack = remember(student.examId) { ExamPacksCatalog.getPack(student.examId) }
+    val hasEssay = pack.essayCount > 0
+    val filterOptions = remember(hasEssay) {
+        if (hasEssay) TeacherRecapFilter.entries
+        else TeacherRecapFilter.entries.filter { it != TeacherRecapFilter.ESSAY }
+    }
+
+    val filteredQuestions = remember(pack.id, student.answers, student.essayAnswers, detailFilter) {
+        pack.questions.filter { q ->
+            if (q.type == QuestionType.ESSAY) {
+                detailFilter == TeacherRecapFilter.ALL || detailFilter == TeacherRecapFilter.ESSAY
+            } else {
+                val chosen = OptionKey.fromCode(student.answers.getOrNull(q.number - 1))
+                when (detailFilter) {
+                    TeacherRecapFilter.ALL -> true
+                    TeacherRecapFilter.CORRECT -> chosen == q.correctAnswer
+                    TeacherRecapFilter.WRONG -> chosen != null && chosen != q.correctAnswer
+                    TeacherRecapFilter.EMPTY -> chosen == null
+                    TeacherRecapFilter.ESSAY -> false
+                }
             }
         }
     }
@@ -384,7 +432,7 @@ private fun TeacherStudentRecapView(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${if (student.studentNumber.isNotBlank()) "${student.studentNumber} • " else ""}Skor ${student.score}/100 (${student.correctCount} B / ${student.wrongCount} S / ${student.unansweredCount} K)",
+                        text = "${pack.shortLabel} • ${if (student.studentNumber.isNotBlank()) "${student.studentNumber} • " else ""}Skor PG ${student.score}/${pack.maxPgScore} (${student.correctCount} B / ${student.wrongCount} S / ${student.unansweredCount} K)",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -396,12 +444,13 @@ private fun TeacherStudentRecapView(
         }
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(TeacherRecapFilter.entries) { filter ->
+            items(filterOptions) { filter ->
                 val countLabel = when (filter) {
-                    TeacherRecapFilter.ALL -> "Semua (50)"
-                    TeacherRecapFilter.CORRECT -> "Benar (${student.correctCount})"
-                    TeacherRecapFilter.WRONG -> "Salah (${student.wrongCount})"
-                    TeacherRecapFilter.EMPTY -> "Kosong (${student.unansweredCount})"
+                    TeacherRecapFilter.ALL -> "Semua (${pack.totalQuestions})"
+                    TeacherRecapFilter.CORRECT -> "Benar PG (${student.correctCount})"
+                    TeacherRecapFilter.WRONG -> "Salah PG (${student.wrongCount})"
+                    TeacherRecapFilter.EMPTY -> "Kosong PG (${student.unansweredCount})"
+                    TeacherRecapFilter.ESSAY -> "Uraian (${student.essayAnsweredCount}/${pack.essayCount})"
                 }
                 FilterChip(
                     selected = detailFilter == filter,
@@ -416,43 +465,69 @@ private fun TeacherStudentRecapView(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.weight(1f, fill = false)
         ) {
-            // 5x10 Compact Grid Summary
+            // Dynamic 5-column Compact Grid Summary
             item {
+                val totalRows = (pack.totalQuestions + 4) / 5
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (row in 0 until 10) {
+                    for (row in 0 until totalRows) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             for (col in 0 until 5) {
                                 val number = row * 5 + col + 1
-                                val q = ExamQuestionBank.questions[number - 1]
-                                val chosen = OptionKey.fromCode(student.answers.getOrNull(number - 1))
-                                val bg = when {
-                                    chosen == null -> MaterialTheme.colorScheme.surfaceVariant
-                                    chosen == q.correctAnswer -> EmeraldCorrectContainer
-                                    else -> CoralContainer
-                                }
-                                val fg = when {
-                                    chosen == null -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    chosen == q.correctAnswer -> OnEmeraldCorrectContainer
-                                    else -> OnCoralContainer
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = bg,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(34.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = "$number. ${chosen?.label ?: "—"}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = fg
-                                        )
+                                if (number <= pack.totalQuestions) {
+                                    val q = pack.questions[number - 1]
+                                    if (q.type == QuestionType.ESSAY) {
+                                        val eIdx = q.number - pack.mcqCount - 1
+                                        val hasEssayAns = student.essayAnswers.getOrNull(eIdx).orEmpty().isNotBlank()
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (hasEssayAns) IndigoContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(34.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    text = if (hasEssayAns) "$number. ✎" else "$number. —",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (hasEssayAns) OnIndigoContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        val chosen = OptionKey.fromCode(student.answers.getOrNull(number - 1))
+                                        val bg = when {
+                                            chosen == null -> MaterialTheme.colorScheme.surfaceVariant
+                                            chosen == q.correctAnswer -> EmeraldCorrectContainer
+                                            else -> CoralContainer
+                                        }
+                                        val fg = when {
+                                            chosen == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            chosen == q.correctAnswer -> OnEmeraldCorrectContainer
+                                            else -> OnCoralContainer
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = bg,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(34.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    text = "$number. ${chosen?.label ?: "—"}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = fg
+                                                )
+                                            }
+                                        }
                                     }
+                                } else {
+                                    Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
                         }
@@ -461,66 +536,124 @@ private fun TeacherStudentRecapView(
             }
 
             items(filteredQuestions, key = { it.number }) { q ->
-                val chosen = OptionKey.fromCode(student.answers.getOrNull(q.number - 1))
-                val isCorrect = chosen == q.correctAnswer
-                val badgeBg = when {
-                    chosen == null -> AmberContainer
-                    isCorrect -> EmeraldCorrectContainer
-                    else -> CoralContainer
-                }
-                val badgeFg = when {
-                    chosen == null -> OnAmberContainer
-                    isCorrect -> OnEmeraldCorrectContainer
-                    else -> OnCoralContainer
-                }
-                val badgeLabel = when {
-                    chosen == null -> "Kosong"
-                    isCorrect -> "✓ Benar (${chosen.label})"
-                    else -> "✕ Salah (${chosen.label})"
-                }
-                val chosenText = chosen?.let { "${it.label}. ${q.options[it].orEmpty()}" } ?: "Tidak dijawab"
-
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.padding(12.dp)
+                if (q.type == QuestionType.ESSAY) {
+                    val eIdx = q.number - pack.mcqCount - 1
+                    val essayText = student.essayAnswers.getOrNull(eIdx).orEmpty().trim()
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(12.dp)
                         ) {
-                            Text(
-                                text = "Soal #${q.number}",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Surface(shape = CircleShape, color = badgeBg) {
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 Text(
-                                    text = badgeLabel,
+                                    text = "Uraian #${q.number}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (essayText.isNotBlank()) IndigoContainer else AmberContainer
+                                ) {
+                                    Text(
+                                        text = if (essayText.isNotBlank()) "Dinilai Guru" else "Kosong",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (essayText.isNotBlank()) OnIndigoContainer else OnAmberContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = q.prompt,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Jawaban murid: ${essayText.ifBlank { "(Tidak dijawab)" }}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (essayText.isNotBlank()) IndigoSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (q.rubric.isNotBlank()) {
+                                Text(
+                                    text = "Panduan nilai guru: ${q.rubric}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = badgeFg,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    color = OnEmeraldCorrectContainer
                                 )
                             }
                         }
-                        Text(
-                            text = q.prompt,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Dipilih murid: $chosenText",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = badgeFg
-                        )
+                    }
+                } else {
+                    val chosen = OptionKey.fromCode(student.answers.getOrNull(q.number - 1))
+                    val isCorrect = chosen == q.correctAnswer
+                    val badgeBg = when {
+                        chosen == null -> AmberContainer
+                        isCorrect -> EmeraldCorrectContainer
+                        else -> CoralContainer
+                    }
+                    val badgeFg = when {
+                        chosen == null -> OnAmberContainer
+                        isCorrect -> OnEmeraldCorrectContainer
+                        else -> OnCoralContainer
+                    }
+                    val badgeLabel = when {
+                        chosen == null -> "Kosong"
+                        isCorrect -> "✓ Benar (${chosen.label})"
+                        else -> "✕ Salah (${chosen.label})"
+                    }
+                    val chosenText = chosen?.let { "${it.label}. ${q.options[it].orEmpty()}" } ?: "Tidak dijawab"
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(12.dp)
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Soal #${q.number}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Surface(shape = CircleShape, color = badgeBg) {
+                                    Text(
+                                        text = badgeLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = badgeFg,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = q.prompt,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Dipilih murid: $chosenText • Kunci: ${q.correctAnswer.label}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = badgeFg
+                            )
+                        }
                     }
                 }
             }

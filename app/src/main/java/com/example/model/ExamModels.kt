@@ -18,6 +18,11 @@ enum class OptionKey(val code: String, val label: String) {
     }
 }
 
+enum class QuestionType {
+    MCQ,
+    ESSAY
+}
+
 data class QuestionPassage(
     val id: String,
     val title: String,
@@ -29,10 +34,33 @@ data class QuestionPassage(
 data class ExamQuestion(
     val number: Int,
     val prompt: String,
-    val options: Map<OptionKey, String>,
-    val correctAnswer: OptionKey,
-    val explanation: String,
-    val passageId: String? = null
+    val options: Map<OptionKey, String> = emptyMap(),
+    val correctAnswer: OptionKey = OptionKey.A,
+    val explanation: String = "",
+    val passageId: String? = null,
+    val type: QuestionType = QuestionType.MCQ,
+    val chapter: String = "",
+    val rubric: String = ""
+)
+
+data class ExamPack(
+    val id: String,
+    val order: Int,
+    val shortLabel: String,
+    val badge: String,
+    val title: String,
+    val subtitle: String,
+    val gradeTag: String,
+    val durationSeconds: Long = 5400L,
+    val mcqCount: Int,
+    val essayCount: Int,
+    val totalQuestions: Int,
+    val pointsPerMcq: Int = 2,
+    val maxPgScore: Int,
+    val maxEssayScore: Int = 0,
+    val generalInstructions: List<String>,
+    val passages: Map<String, QuestionPassage>,
+    val questions: List<ExamQuestion>
 )
 
 @Keep
@@ -44,6 +72,7 @@ data class ExamProgress(
     val studentName: String = "",
     val studentNumber: String = "",
     val answers: List<String> = List(TOTAL_QUESTIONS) { "" },
+    val essayAnswers: List<String> = emptyList(),
     val flaggedQuestions: List<Long> = emptyList(),
     val currentQuestion: Long = 1L,
     val remainingSeconds: Long = TOTAL_EXAM_SECONDS,
@@ -52,7 +81,7 @@ data class ExamProgress(
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     companion object {
-        const val EXAM_ID_DEFAULT = "uas_ganjil_ix_2026"
+        const val EXAM_ID_DEFAULT = "ix_50pg"
         const val TOTAL_QUESTIONS = 50
         const val TOTAL_EXAM_SECONDS = 5400L // 90 menit
         const val STATUS_IN_PROGRESS = "in_progress"
@@ -66,10 +95,18 @@ data class ExamAttempt(
     @DocumentId val id: String = "",
     val userId: String = "",
     val examId: String = ExamProgress.EXAM_ID_DEFAULT,
+    val examTitle: String = "",
+    val mcqCount: Int = 50,
+    val essayCount: Int = 0,
+    val maxPgScore: Int = 100,
     val studentName: String = "",
     val studentNumber: String = "",
     val answers: List<String> = List(ExamProgress.TOTAL_QUESTIONS) { "" },
+    val essayAnswers: List<String> = emptyList(),
+    val essayAnsweredCount: Int = 0,
     val correctCount: Long = 0L,
+    val wrongCount: Int = 0,
+    val unansweredCount: Int = 0,
     val score: Long = 0L,
     val durationSeconds: Long = 0L,
     @ServerTimestamp val completedAt: Timestamp? = null,
