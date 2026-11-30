@@ -1,6 +1,6 @@
 {
-  "name": "UAS Inggris IX",
-  "description": "Aplikasi ujian pilihan ganda Bahasa Inggris Kelas IX Fase D SMPIT Bina Salam (50 soal) sesuai kisi-kisi UAS Semester Ganjil 2026/2027 dengan mode offline, timer merah minus, dan kartu skor siap screenshot.",
+  "name": "UAS Inggris",
+  "description": "Aplikasi ujian Bahasa Inggris Semester 1 SMPIT Bina Salam (Kelas VII, VIII, dan IX) dengan mode offline, timer merah minus, dan kartu skor siap screenshot.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

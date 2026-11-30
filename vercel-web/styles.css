@@ -1199,4 +1199,164 @@ input {
   color: var(--sky);
 }
 
+/* 4-Paket Menu Pilihan Kelas & Soal */
+.pack-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
 
+@media (max-width: 440px) {
+  .pack-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pack-card {
+  position: relative;
+  text-align: left;
+  background: var(--surface-tint);
+  border: 1.5px solid var(--outline);
+  border-radius: 18px;
+  padding: 13px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink);
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pack-card:active {
+  transform: scale(0.98);
+}
+
+.pack-card.active {
+  background: var(--surface);
+  border-color: var(--sky);
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.14);
+}
+
+.pack-card.active.indigo {
+  border-color: var(--indigo);
+  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.15);
+}
+
+.pack-card.active.mint {
+  border-color: var(--mint);
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.15);
+}
+
+.pack-card.active.amber {
+  border-color: var(--amber);
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.16);
+}
+
+.pack-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pack-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.pack-badge.sky { background: var(--sky-soft); color: var(--sky); }
+.pack-badge.indigo { background: var(--indigo-soft); color: var(--indigo); }
+.pack-badge.mint { background: var(--mint-soft); color: var(--on-mint); }
+.pack-badge.amber { background: var(--amber-soft); color: var(--on-amber); }
+
+.pack-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--outline-soft);
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.pack-card.active .pack-check {
+  background: var(--sky);
+  color: #ffffff;
+}
+
+.pack-card.active.indigo .pack-check { background: var(--indigo); }
+.pack-card.active.mint .pack-check { background: var(--mint); }
+.pack-card.active.amber .pack-check { background: var(--amber); color: #132238; }
+
+.pack-title {
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.pack-sub {
+  font-size: 12px;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
+/* Essay Input Card */
+.essay-card {
+  background: var(--surface);
+  border: 1.5px solid var(--outline);
+  border-radius: 18px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.essay-textarea {
+  width: 100%;
+  min-height: 150px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--outline);
+  background: var(--surface-tint);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.55;
+  resize: vertical;
+  outline: none;
+}
+
+.essay-textarea:focus {
+  border-color: var(--indigo);
+  background: var(--surface);
+}
+
+.essay-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.teacher-rubric-box {
+  margin-top: 4px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--indigo-soft);
+  color: var(--indigo);
+  font-size: 11.5px;
+  line-height: 1.4;
+  font-weight: 600;
+}

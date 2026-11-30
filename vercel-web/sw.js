@@ -1,4 +1,4 @@
-const CACHE_NAME = "uas-inggris-ix-v4";
+const CACHE_NAME = "uas-inggris-v5";
 const CORE_ASSETS = [
   "/",
   "/index.html",

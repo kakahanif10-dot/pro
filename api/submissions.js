@@ -1,5 +1,6 @@
 const REDIS_HASH_KEY = "uas_inggris_ix:submissions";
-const TOTAL_QUESTIONS = 50;
+const MAX_MCQ = 50;
+const MAX_ESSAY = 5;
 
 function getRedisConfig() {
   const url = (
@@ -25,11 +26,20 @@ function getMemoryStore() {
   return globalThis.__uasInggrisSubmissionsMap;
 }
 
-function sanitizeAnswers(arr) {
-  return Array.from({ length: TOTAL_QUESTIONS }, (_, i) => {
+function sanitizeAnswers(arr, count) {
+  const len = Math.max(1, Math.min(MAX_MCQ, Math.trunc(Number(count) || MAX_MCQ)));
+  return Array.from({ length: len }, (_, i) => {
     const v = typeof arr?.[i] === "string" ? arr[i].trim().toLowerCase() : "";
     return v === "a" || v === "b" || v === "c" || v === "d" ? v : "";
   });
+}
+
+function sanitizeEssayAnswers(arr, count) {
+  const len = Math.max(0, Math.min(MAX_ESSAY, Math.trunc(Number(count) || 0)));
+  if (len === 0) return [];
+  return Array.from({ length: len }, (_, i) =>
+    typeof arr?.[i] === "string" ? arr[i].trim().slice(0, 2000) : ""
+  );
 }
 
 function sanitizePayload(raw) {
@@ -37,29 +47,55 @@ function sanitizePayload(raw) {
   const studentName = String(raw.studentName || "").trim().slice(0, 80);
   if (!studentName) return null;
 
-  const answers = sanitizeAnswers(raw.answers);
-  const answered = answers.filter(Boolean).length;
+  const examId = String(raw.examId || "ix_50pg").trim().slice(0, 40) || "ix_50pg";
+  const examTitle = String(raw.examTitle || "Kelas IX (50 PG)").trim().slice(0, 60);
+  const rawLen = Array.isArray(raw.answers) ? raw.answers.length : MAX_MCQ;
+  const mcqCount = Math.max(
+    1,
+    Math.min(MAX_MCQ, Math.trunc(Number(raw.mcqCount) || rawLen || MAX_MCQ))
+  );
+  const essayCount = Math.max(
+    0,
+    Math.min(MAX_ESSAY, Math.trunc(Number(raw.essayCount) || (Array.isArray(raw.essayAnswers) ? raw.essayAnswers.length : 0)))
+  );
+  const maxPgScore = Math.max(
+    1,
+    Math.min(100, Math.trunc(Number(raw.maxPgScore) || mcqCount * 2))
+  );
+
+  const answers = sanitizeAnswers(raw.answers, mcqCount);
+  const essayAnswers = sanitizeEssayAnswers(raw.essayAnswers, essayCount);
+  const answeredMcq = answers.filter(Boolean).length;
+  const essayAnsweredCount = essayAnswers.filter((t) => t.length > 0).length;
+
   const unansweredCount =
     typeof raw.unansweredCount === "number"
-      ? Math.max(0, Math.min(TOTAL_QUESTIONS, Math.trunc(raw.unansweredCount)))
-      : Math.max(0, TOTAL_QUESTIONS - answered);
+      ? Math.max(0, Math.min(mcqCount, Math.trunc(raw.unansweredCount)))
+      : Math.max(0, mcqCount - answeredMcq);
   const correctCount = Math.max(
     0,
-    Math.min(TOTAL_QUESTIONS, Math.trunc(Number(raw.correctCount) || 0))
+    Math.min(mcqCount, Math.trunc(Number(raw.correctCount) || 0))
   );
   const wrongCount =
     typeof raw.wrongCount === "number"
-      ? Math.max(0, Math.min(TOTAL_QUESTIONS, Math.trunc(raw.wrongCount)))
-      : Math.max(0, TOTAL_QUESTIONS - correctCount - unansweredCount);
+      ? Math.max(0, Math.min(mcqCount, Math.trunc(raw.wrongCount)))
+      : Math.max(0, mcqCount - correctCount - unansweredCount);
 
   return {
     id: String(raw.id || `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`).slice(
       0,
       100
     ),
+    examId,
+    examTitle,
+    mcqCount,
+    essayCount,
+    maxPgScore,
     studentName,
     studentNumber: String(raw.studentNumber || "").trim().slice(0, 30),
     answers,
+    essayAnswers,
+    essayAnsweredCount,
     score: Math.max(0, Math.min(100, Math.trunc(Number(raw.score) || 0))),
     correctCount,
     wrongCount,

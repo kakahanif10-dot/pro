@@ -1,7 +1,7 @@
 {
-  "name": "UAS Bahasa Inggris Kelas IX",
-  "short_name": "UAS Inggris IX",
-  "description": "Aplikasi ujian siswa 50 soal pilihan ganda UAS Bahasa Inggris Kelas IX (SMPIT Bina Salam) dengan skor otomatis, rekap jawaban, dan mode offline.",
+  "name": "UAS Bahasa Inggris — SMPIT Bina Salam",
+  "short_name": "UAS B. Inggris",
+  "description": "Aplikasi ujian Bahasa Inggris Semester 1 untuk Kelas VII, VIII, dan IX (SMPIT Bina Salam) dengan skor otomatis, rekap jawaban, dan mode offline.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

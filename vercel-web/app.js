@@ -1,39 +1,16 @@
-import { GENERAL_INSTRUCTIONS, PASSAGES, QUESTIONS } from "./questions.js";
+import { DEFAULT_EXAM_ID, EXAM_PACKS, getExamPack } from "./questions.js";
 import { DEFAULT_SYNC_URL } from "./sync-config.js";
 
-const TOTAL_QUESTIONS = 50;
-const TOTAL_SECONDS = 5400; // 90 menit
-
 const STORAGE_KEYS = {
-  PROGRESS: "uas_inggris_ix_progress_v1",
+  LEGACY_PROGRESS: "uas_inggris_ix_progress_v1",
+  PROGRESS_MAP: "uas_inggris_progress_map_v2",
+  IDENTITY: "uas_inggris_identity_v1",
+  SELECTED_EXAM: "uas_inggris_selected_exam_v1",
   ATTEMPTS: "uas_inggris_ix_attempts_v1",
   TEACHER_ARCHIVE: "uas_inggris_ix_teacher_archive_v1",
   PREFS: "uas_inggris_ix_prefs_v1",
   SYNC_URL: "uas_inggris_ix_sync_url_v1"
 };
-
-const APPS_SCRIPT_TEMPLATE = `function doPost(e) {
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(["ID", "Waktu Submit", "Nama Siswa", "No Absen / Kelas", "Skor", "Benar", "Salah", "Kosong", "Durasi (dtk)", "TimestampMs"]);
-  }
-  var d = JSON.parse(e.postData.contents);
-  sheet.appendRow([d.id, new Date(d.completedAtMs).toLocaleString("id-ID"), d.studentName, d.studentNumber, d.score, d.correctCount, d.wrongCount, d.unansweredCount, d.durationSeconds, d.completedAtMs]);
-  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
-}
-function doGet() {
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-  var rows = sheet.getDataRange().getValues();
-  var out = [];
-  for (var i = 1; i < rows.length; i++) {
-    out.push({ id: String(rows[i][0]), studentName: String(rows[i][2]), studentNumber: String(rows[i][3]), score: Number(rows[i][4]), correctCount: Number(rows[i][5]), wrongCount: Number(rows[i][6]), unansweredCount: Number(rows[i][7]), durationSeconds: Number(rows[i][8]), completedAtMs: Number(rows[i][9]) });
-  }
-  return ContentService.createTextOutput(JSON.stringify({ submissions: out })).setMimeType(ContentService.MimeType.JSON);
-}`;
-
-function createEmptyAnswers() {
-  return Array.from({ length: TOTAL_QUESTIONS }, () => "");
-}
 
 function loadJson(key, fallback) {
   try {
@@ -52,21 +29,54 @@ function saveJson(key, value) {
   }
 }
 
-function sanitizeAnswers(arr) {
-  return Array.from({ length: TOTAL_QUESTIONS }, (_, i) => {
+function createEmptyAnswers(count) {
+  return Array.from({ length: count }, () => "");
+}
+
+function createEmptyEssayAnswers(count) {
+  return Array.from({ length: count }, () => "");
+}
+
+function sanitizeAnswers(arr, count = 50) {
+  const len = Math.max(1, Math.min(50, Math.trunc(Number(count) || 50)));
+  return Array.from({ length: len }, (_, i) => {
     const v = typeof arr?.[i] === "string" ? arr[i].trim().toLowerCase() : "";
     return v === "a" || v === "b" || v === "c" || v === "d" ? v : "";
   });
 }
 
-function countAnswered(answers) {
+function sanitizeEssayAnswers(arr, count = 0) {
+  const len = Math.max(0, Math.min(5, Math.trunc(Number(count) || 0)));
+  if (len === 0) return [];
+  return Array.from({ length: len }, (_, i) =>
+    typeof arr?.[i] === "string" ? arr[i].slice(0, 2000) : ""
+  );
+}
+
+function countMcqAnswered(answers) {
   return answers.filter((v) => v === "a" || v === "b" || v === "c" || v === "d").length;
 }
 
-function calculateCorrectCount(answers) {
+function countEssayAnswered(essayAnswers) {
+  return (essayAnswers || []).filter((v) => String(v || "").trim().length > 0).length;
+}
+
+function isQuestionAnswered(pack, progress, q) {
+  if (q.type === "essay") {
+    const idx = q.number - pack.mcqCount - 1;
+    return Boolean((progress.essayAnswers?.[idx] || "").trim());
+  }
+  return Boolean(progress.answers?.[q.number - 1]);
+}
+
+function countTotalAnswered(pack, progress) {
+  return countMcqAnswered(progress.answers || []) + countEssayAnswered(progress.essayAnswers || []);
+}
+
+function calculateCorrectCount(pack, answers) {
   let count = 0;
-  for (let i = 0; i < TOTAL_QUESTIONS; i++) {
-    if (answers[i] === QUESTIONS[i].correct) count++;
+  for (let i = 0; i < pack.mcqCount; i++) {
+    if (answers[i] === pack.questions[i].correct) count++;
   }
   return count;
 }
@@ -98,22 +108,74 @@ function escapeHtml(str) {
     .replaceAll("'", "&#39;");
 }
 
-const defaultProgress = {
-  studentName: "",
-  studentNumber: "",
-  answers: createEmptyAnswers(),
-  flaggedQuestions: [],
-  currentQuestion: 1,
-  remainingSeconds: TOTAL_SECONDS,
-  status: "in_progress"
-};
+function buildDefaultProgressForPack(pack, identity = { studentName: "", studentNumber: "" }) {
+  return {
+    examId: pack.id,
+    studentName: identity.studentName || "",
+    studentNumber: identity.studentNumber || "",
+    answers: createEmptyAnswers(pack.mcqCount),
+    essayAnswers: createEmptyEssayAnswers(pack.essayCount),
+    flaggedQuestions: [],
+    currentQuestion: 1,
+    remainingSeconds: pack.durationSeconds,
+    status: "in_progress"
+  };
+}
 
-const storedProgress = loadJson(STORAGE_KEYS.PROGRESS, null);
-const storedPrefs = loadJson(STORAGE_KEYS.PREFS, {
-  textScale: 1,
-  showTimer: true,
-  darkTheme: false
-});
+function normalizeProgressForPack(raw, pack, identity) {
+  const base = buildDefaultProgressForPack(pack, identity);
+  if (!raw || typeof raw !== "object") return base;
+  return {
+    ...base,
+    ...raw,
+    examId: pack.id,
+    studentName: raw.studentName || identity.studentName || "",
+    studentNumber: raw.studentNumber || identity.studentNumber || "",
+    answers: sanitizeAnswers(raw.answers, pack.mcqCount),
+    essayAnswers: sanitizeEssayAnswers(raw.essayAnswers, pack.essayCount),
+    flaggedQuestions: Array.isArray(raw.flaggedQuestions)
+      ? raw.flaggedQuestions.filter((n) => n >= 1 && n <= pack.totalQuestions)
+      : [],
+    currentQuestion: Math.min(
+      pack.totalQuestions,
+      Math.max(1, Number(raw.currentQuestion) || 1)
+    ),
+    remainingSeconds:
+      typeof raw.remainingSeconds === "number" ? raw.remainingSeconds : pack.durationSeconds,
+    status: raw.status === "completed" ? "completed" : "in_progress"
+  };
+}
+
+function resolveInitialExamId() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = (params.get("paket") || "").trim();
+    if (fromQuery && EXAM_PACKS.some((p) => p.id === fromQuery)) {
+      localStorage.setItem(STORAGE_KEYS.SELECTED_EXAM, fromQuery);
+      return fromQuery;
+    }
+    const saved = (localStorage.getItem(STORAGE_KEYS.SELECTED_EXAM) || "").trim();
+    if (saved && EXAM_PACKS.some((p) => p.id === saved)) {
+      return saved;
+    }
+  } catch {
+    // Ignore URL/storage error
+  }
+  return DEFAULT_EXAM_ID;
+}
+
+function loadInitialProgressMap(identity) {
+  const map = loadJson(STORAGE_KEYS.PROGRESS_MAP, {});
+  const legacy = loadJson(STORAGE_KEYS.LEGACY_PROGRESS, null);
+  if (legacy && !map[DEFAULT_EXAM_ID]) {
+    map[DEFAULT_EXAM_ID] = legacy;
+  }
+  const result = {};
+  for (const pack of EXAM_PACKS) {
+    result[pack.id] = normalizeProgressForPack(map[pack.id], pack, identity);
+  }
+  return result;
+}
 
 function resolveInitialSyncUrl() {
   try {
@@ -131,19 +193,29 @@ function resolveInitialSyncUrl() {
   return (DEFAULT_SYNC_URL || "").trim();
 }
 
+const initialSelectedExamId = resolveInitialExamId();
+const legacyRaw = loadJson(STORAGE_KEYS.LEGACY_PROGRESS, null);
+const storedIdentity = loadJson(STORAGE_KEYS.IDENTITY, {
+  studentName: legacyRaw?.studentName || "",
+  studentNumber: legacyRaw?.studentNumber || ""
+});
+const storedProgressMap = loadInitialProgressMap(storedIdentity);
+const storedPrefs = loadJson(STORAGE_KEYS.PREFS, {
+  textScale: 1,
+  showTimer: true,
+  darkTheme: false
+});
+
 const state = {
   screen: "cover", // "cover" | "quiz" | "result"
   isOnline: navigator.onLine,
-  progress: storedProgress
-    ? {
-        ...defaultProgress,
-        ...storedProgress,
-        answers: sanitizeAnswers(storedProgress.answers),
-        flaggedQuestions: Array.isArray(storedProgress.flaggedQuestions)
-          ? storedProgress.flaggedQuestions.filter((n) => n >= 1 && n <= TOTAL_QUESTIONS)
-          : []
-      }
-    : { ...defaultProgress },
+  selectedExamId: initialSelectedExamId,
+  identity: {
+    studentName: String(storedIdentity?.studentName || ""),
+    studentNumber: String(storedIdentity?.studentNumber || "")
+  },
+  progressByExam: storedProgressMap,
+  progress: storedProgressMap[initialSelectedExamId],
   attempts: loadJson(STORAGE_KEYS.ATTEMPTS, []),
   teacherArchive: loadJson(STORAGE_KEYS.TEACHER_ARCHIVE, []),
   activeResultAttempt: null,
@@ -161,11 +233,10 @@ const state = {
   remoteSubmissions: [],
   teacherSearch: "",
   teacherSort: "newest", // "newest" | "arrival" | "absen" | "score"
+  teacherExamFilter: "all", // "all" | examId
   teacherSelectedId: null,
   teacherDetailFilter: "all", // "all" | "correct" | "wrong" | "empty"
   resultShowAllDetail: false,
-  teacherShowSetup: false,
-  teacherShowScript: false,
   teacherLastSyncMs: 0,
   teacherSyncError: null,
   teacherCloudPersistent: null,
@@ -179,7 +250,11 @@ let toastHandle = null;
 let teacherEventSource = null;
 let teacherPollHandle = null;
 const scoreChannel =
-  typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("uas_inggris_ix_scores") : null;
+  typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("uas_inggris_scores") : null;
+
+function getActivePack() {
+  return getExamPack(state.selectedExamId);
+}
 
 function applyThemeAndScale() {
   document.documentElement.dataset.theme = state.prefs.darkTheme ? "dark" : "light";
@@ -212,7 +287,9 @@ function renderToastOnly() {
 }
 
 function persistLocalProgress() {
-  saveJson(STORAGE_KEYS.PROGRESS, state.progress);
+  state.progressByExam[state.selectedExamId] = state.progress;
+  saveJson(STORAGE_KEYS.PROGRESS_MAP, state.progressByExam);
+  saveJson(STORAGE_KEYS.IDENTITY, state.identity);
 }
 
 function persistLocalAttempts() {
@@ -222,6 +299,23 @@ function persistLocalAttempts() {
 function persistPrefs() {
   saveJson(STORAGE_KEYS.PREFS, state.prefs);
   applyThemeAndScale();
+}
+
+function selectExamPack(examId) {
+  const pack = getExamPack(examId);
+  state.selectedExamId = pack.id;
+  try {
+    localStorage.setItem(STORAGE_KEYS.SELECTED_EXAM, pack.id);
+  } catch {
+    // Ignore storage error
+  }
+  const existing = state.progressByExam[pack.id];
+  state.progress = normalizeProgressForPack(existing, pack, state.identity);
+  state.progress.studentName = state.identity.studentName || state.progress.studentName;
+  state.progress.studentNumber = state.identity.studentNumber || state.progress.studentNumber;
+  state.progressByExam[pack.id] = state.progress;
+  persistLocalProgress();
+  render();
 }
 
 function deleteAttempt(attemptId) {
@@ -249,23 +343,35 @@ function getEffectiveSyncUrl() {
 }
 
 function sanitizeSubmissionPayload(att) {
-  const answers = sanitizeAnswers(att.answers);
-  const answered = countAnswered(answers);
+  const pack = getExamPack(att.examId);
+  const mcqCount = pack.mcqCount;
+  const essayCount = pack.essayCount;
+  const answers = sanitizeAnswers(att.answers, mcqCount);
+  const essayAnswers = sanitizeEssayAnswers(att.essayAnswers, essayCount);
+  const answeredMcq = countMcqAnswered(answers);
+  const essayAnsweredCount = countEssayAnswered(essayAnswers);
   const unansweredCount =
     typeof att.unansweredCount === "number"
-      ? att.unansweredCount
-      : Math.max(0, TOTAL_QUESTIONS - answered);
-  const correctCount = Number(att.correctCount) || 0;
+      ? Math.max(0, Math.min(mcqCount, Math.trunc(att.unansweredCount)))
+      : Math.max(0, mcqCount - answeredMcq);
+  const correctCount = Math.max(0, Math.min(mcqCount, Number(att.correctCount) || 0));
   const wrongCount =
     typeof att.wrongCount === "number"
-      ? att.wrongCount
-      : Math.max(0, TOTAL_QUESTIONS - correctCount - unansweredCount);
+      ? Math.max(0, Math.min(mcqCount, Math.trunc(att.wrongCount)))
+      : Math.max(0, mcqCount - correctCount - unansweredCount);
 
   return {
     id: String(att.id || `att_${Date.now()}`),
-    studentName: String(att.studentName || "Siswa Kelas IX").slice(0, 80),
+    examId: pack.id,
+    examTitle: String(att.examTitle || pack.shortLabel),
+    mcqCount,
+    essayCount,
+    maxPgScore: pack.maxPgScore,
+    studentName: String(att.studentName || "Siswa").slice(0, 80),
     studentNumber: String(att.studentNumber || "").slice(0, 30),
     answers,
+    essayAnswers,
+    essayAnsweredCount,
     score: Number(att.score) || 0,
     correctCount,
     wrongCount,
@@ -402,7 +508,7 @@ async function fetchRemoteSubmissions({ silent = false } = {}) {
         reconcileMissingLocalAttempts(missingLocal);
       }
     }
-  } catch (err) {
+  } catch {
     if (url === "/api/submissions" && !state.syncUrl) {
       state.teacherSyncError = navigator.onLine
         ? "Server sync belum merespons. Coba tekan refresh (↻)."
@@ -453,6 +559,7 @@ function startTeacherRealtime() {
             else currentMap[key] = parsed.data;
           }
           state.remoteSubmissions = parseRemoteMapOrArray(currentMap);
+          persistTeacherArchive(state.remoteSubmissions);
           state.teacherLastSyncMs = Date.now();
           state.teacherSyncError = null;
           updateTeacherLiveRegion();
@@ -467,6 +574,7 @@ function startTeacherRealtime() {
           if (parsed.data && typeof parsed.data === "object") {
             currentMap = { ...currentMap, ...parsed.data };
             state.remoteSubmissions = parseRemoteMapOrArray(currentMap);
+            persistTeacherArchive(state.remoteSubmissions);
             state.teacherLastSyncMs = Date.now();
             state.teacherSyncError = null;
             updateTeacherLiveRegion();
@@ -553,7 +661,7 @@ function stopTimer() {
 }
 
 function startOrResumeExam() {
-  const safeName = (state.progress.studentName || "").trim();
+  const safeName = (state.identity.studentName || state.progress.studentName || "").trim();
   if (!safeName) {
     showToast("Tulis nama lengkap kamu terlebih dahulu ya!");
     const nameEl = document.getElementById("input-student-name");
@@ -563,6 +671,10 @@ function startOrResumeExam() {
     }
     return;
   }
+
+  state.identity.studentName = safeName;
+  state.progress.studentName = safeName;
+  state.progress.studentNumber = state.identity.studentNumber || state.progress.studentNumber || "";
 
   if (state.progress.status === "completed") {
     startFreshExam();
@@ -577,14 +689,8 @@ function startOrResumeExam() {
 }
 
 function startFreshExam() {
-  state.progress = {
-    ...state.progress,
-    answers: createEmptyAnswers(),
-    flaggedQuestions: [],
-    currentQuestion: 1,
-    remainingSeconds: TOTAL_SECONDS,
-    status: "in_progress"
-  };
+  const pack = getActivePack();
+  state.progress = buildDefaultProgressForPack(pack, state.identity);
   state.screen = "quiz";
   state.modal = null;
   state.passageExpanded = true;
@@ -594,10 +700,42 @@ function startFreshExam() {
 }
 
 function selectAnswer(questionNumber, optionCode) {
+  const pack = getActivePack();
+  if (questionNumber < 1 || questionNumber > pack.mcqCount) return;
   state.progress.answers[questionNumber - 1] = optionCode;
   state.progress.status = "in_progress";
   persistLocalProgress();
   render();
+}
+
+function updateEssayAnswer(questionNumber, text) {
+  const pack = getActivePack();
+  const idx = questionNumber - pack.mcqCount - 1;
+  if (idx < 0 || idx >= pack.essayCount) return;
+  state.progress.essayAnswers[idx] = String(text || "").slice(0, 2000);
+  state.progress.status = "in_progress";
+  persistLocalProgress();
+
+  const wordCount = String(text || "").trim()
+    ? String(text || "").trim().split(/\s+/).length
+    : 0;
+  const wordEl = document.getElementById("essay-word-count");
+  if (wordEl) {
+    wordEl.textContent = `${wordCount} kata`;
+  }
+  const answeredCount = countTotalAnswered(pack, state.progress);
+  const countEl = document.getElementById("quiz-answered-count");
+  if (countEl) {
+    countEl.textContent = `${answeredCount}/${pack.totalQuestions} Terjawab`;
+  }
+  const barEl = document.getElementById("quiz-progress-fill");
+  if (barEl) {
+    barEl.style.width = `${(answeredCount / pack.totalQuestions) * 100}%`;
+  }
+  const pillEl = document.querySelector(`.q-pill[data-num="${questionNumber}"]`);
+  if (pillEl && !state.progress.flaggedQuestions.includes(questionNumber)) {
+    pillEl.classList.toggle("answered", String(text || "").trim().length > 0);
+  }
 }
 
 function toggleFlag(questionNumber) {
@@ -610,7 +748,8 @@ function toggleFlag(questionNumber) {
 }
 
 function goToQuestion(num) {
-  const target = Math.min(TOTAL_QUESTIONS, Math.max(1, num));
+  const pack = getActivePack();
+  const target = Math.min(pack.totalQuestions, Math.max(1, num));
   state.progress.currentQuestion = target;
   state.passageExpanded = true;
   persistLocalProgress();
@@ -623,21 +762,31 @@ function goToQuestion(num) {
 
 function submitExam() {
   stopTimer();
-  const answers = sanitizeAnswers(state.progress.answers);
-  const answeredCount = countAnswered(answers);
-  const unansweredCount = Math.max(0, TOTAL_QUESTIONS - answeredCount);
-  const correctCount = calculateCorrectCount(answers);
-  const wrongCount = Math.max(0, TOTAL_QUESTIONS - correctCount - unansweredCount);
-  const score = correctCount * 2;
-  const durationSeconds = Math.max(0, TOTAL_SECONDS - state.progress.remainingSeconds);
-  const safeName = (state.progress.studentName || "").trim() || "Siswa Kelas IX";
-  const safeNumber = (state.progress.studentNumber || "").trim();
+  const pack = getActivePack();
+  const answers = sanitizeAnswers(state.progress.answers, pack.mcqCount);
+  const essayAnswers = sanitizeEssayAnswers(state.progress.essayAnswers, pack.essayCount);
+  const answeredMcq = countMcqAnswered(answers);
+  const essayAnsweredCount = countEssayAnswered(essayAnswers);
+  const unansweredCount = Math.max(0, pack.mcqCount - answeredMcq);
+  const correctCount = calculateCorrectCount(pack, answers);
+  const wrongCount = Math.max(0, pack.mcqCount - correctCount - unansweredCount);
+  const score = correctCount * pack.pointsPerMcq;
+  const durationSeconds = Math.max(0, pack.durationSeconds - state.progress.remainingSeconds);
+  const safeName = (state.identity.studentName || state.progress.studentName || "").trim() || "Siswa";
+  const safeNumber = (state.identity.studentNumber || state.progress.studentNumber || "").trim();
 
   const attempt = {
     id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    examId: pack.id,
+    examTitle: pack.shortLabel,
+    mcqCount: pack.mcqCount,
+    essayCount: pack.essayCount,
+    maxPgScore: pack.maxPgScore,
     studentName: safeName.slice(0, 80),
     studentNumber: safeNumber.slice(0, 30),
     answers,
+    essayAnswers,
+    essayAnsweredCount,
     correctCount,
     wrongCount,
     unansweredCount,
@@ -655,6 +804,7 @@ function submitExam() {
   persistLocalAttempts();
 
   state.activeResultAttempt = attempt;
+  state.resultShowAllDetail = false;
   state.modal = null;
   state.screen = "result";
 
@@ -670,9 +820,18 @@ function renderCacheBadge() {
 }
 
 function renderCover() {
-  const answeredCount = countAnswered(state.progress.answers);
+  const pack = getActivePack();
+  const answeredCount = countTotalAnswered(pack, state.progress);
   const hasDraft = state.progress.status === "in_progress" && answeredCount > 0;
-  const firstName = (state.progress.studentName || "").trim().split(/\s+/)[0];
+  const firstName = (state.identity.studentName || "").trim().split(/\s+/)[0];
+  const soalSummaryChip =
+    pack.essayCount > 0
+      ? `📝 ${pack.mcqCount} PG + ${pack.essayCount} Uraian`
+      : `📝 ${pack.mcqCount} Pilihan Ganda`;
+  const poinChip =
+    pack.essayCount > 0
+      ? `🎯 PG ${pack.maxPgScore} + Uraian ${pack.maxEssayScore}`
+      : `🎯 ${pack.pointsPerMcq} Poin / Soal`;
 
   return `
     <header class="topbar">
@@ -680,8 +839,8 @@ function renderCover() {
         <div class="topbar-left">
           <span class="brand-dot" aria-hidden="true">📘</span>
           <div style="min-width:0;">
-            <h1 class="topbar-title">UAS Inggris IX</h1>
-            <div class="topbar-sub">SMPIT Bina Salam • Offline Ready</div>
+            <h1 class="topbar-title">UAS Bahasa Inggris</h1>
+            <div class="topbar-sub">Semester 1 • Kelas VII, VIII & IX</div>
           </div>
         </div>
         <div class="topbar-actions">
@@ -694,14 +853,38 @@ function renderCover() {
     <main class="main-content">
       <section class="hero-white-card">
         <div class="hero-ribbon"></div>
-        <span class="hero-kicker">✨ KELAS IX / FASE D • SEMESTER GANJIL</span>
+        <span class="hero-kicker">✨ ${escapeHtml(pack.gradeTag)} • SEMESTER 1</span>
         <h2 class="hero-title">${firstName ? `Semangat Ujian, ${escapeHtml(firstName)}! 👋` : "Ujian Akhir Semester Bahasa Inggris"}</h2>
-        <p class="hero-sub">SMPIT Bina Salam • Tahun Ajaran 2026/2027 • Kerjakan dengan tenang dan teliti. Progres tersimpan otomatis di cache browser tanpa perlu login.</p>
+        <p class="hero-sub">SMPIT Bina Salam • Tahun Ajaran 2026/2027 • Pilih paket soal sesuai kelasmu di bawah ini. Progres tersimpan otomatis di browser tanpa perlu login.</p>
         <div class="chip-row">
-          <span class="pastel-chip sky">📝 50 Pilihan Ganda</span>
+          <span class="pastel-chip sky">${soalSummaryChip}</span>
           <span class="pastel-chip amber">⏱️ 90 Menit</span>
-          <span class="pastel-chip mint">🎯 2 Poin / Soal</span>
+          <span class="pastel-chip mint">${poinChip}</span>
           <button type="button" class="pastel-chip coral pastel-chip-btn" id="btn-teacher-portal">💾 Simpan Otomatis</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+          <h3 class="card-title" style="margin:0;">Pilih Paket Soal & Kelas</h3>
+          <span style="font-size:11.5px;font-weight:700;color:var(--sky);">4 Pilihan Tersedia</span>
+        </div>
+        <div class="pack-grid">
+          ${EXAM_PACKS.map((p) => {
+            const isSelected = p.id === pack.id;
+            const pDraft = state.progressByExam[p.id];
+            const pCount = pDraft && pDraft.status === "in_progress" ? countTotalAnswered(p, pDraft) : 0;
+            return `
+              <button type="button" class="pack-card ${p.accent} ${isSelected ? "active" : ""}" data-select-pack="${escapeHtml(p.id)}">
+                <div class="pack-head">
+                  <span class="pack-badge ${p.accent}">${escapeHtml(p.badge)}</span>
+                  <span class="pack-check">${isSelected ? "✓" : p.order}</span>
+                </div>
+                <div class="pack-title">${escapeHtml(p.title)}</div>
+                <div class="pack-sub">${escapeHtml(p.subtitle)}${pCount > 0 ? ` • Progres ${pCount}/${p.totalQuestions}` : ""}</div>
+              </button>
+            `;
+          }).join("")}
         </div>
       </section>
 
@@ -709,11 +892,11 @@ function renderCover() {
         <h3 class="card-title">Identitas Peserta</h3>
         <div class="field-group">
           <label class="field-label" for="input-student-name">Nama Lengkap</label>
-          <input class="input" id="input-student-name" type="text" maxlength="80" placeholder="Tulis nama lengkap kamu" value="${escapeHtml(state.progress.studentName)}" />
+          <input class="input" id="input-student-name" type="text" maxlength="80" placeholder="Tulis nama lengkap kamu" value="${escapeHtml(state.identity.studentName)}" />
         </div>
         <div class="field-group">
           <label class="field-label" for="input-student-number">No. Absen / Kelas</label>
-          <input class="input" id="input-student-number" type="text" maxlength="30" placeholder="Contoh: 14 / IX-A" value="${escapeHtml(state.progress.studentNumber)}" />
+          <input class="input" id="input-student-number" type="text" maxlength="30" placeholder="Contoh: 14 / IX-A" value="${escapeHtml(state.identity.studentNumber)}" />
         </div>
 
         ${
@@ -721,11 +904,11 @@ function renderCover() {
             ? `
             <div class="progress-box">
               <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;">
-                <span>Progres Terakhir</span>
-                <span style="color:${state.progress.remainingSeconds < 0 ? "#dc2626" : "var(--sky)"};">${answeredCount} / 50 Soal • ${formatTimer(state.progress.remainingSeconds)}</span>
+                <span>Progres (${escapeHtml(pack.shortLabel)})</span>
+                <span style="color:${state.progress.remainingSeconds < 0 ? "#dc2626" : "var(--sky)"};">${answeredCount} / ${pack.totalQuestions} Soal • ${formatTimer(state.progress.remainingSeconds)}</span>
               </div>
               <div class="progress-track">
-                <div class="progress-fill" style="width:${(answeredCount / TOTAL_QUESTIONS) * 100}%"></div>
+                <div class="progress-fill" style="width:${(answeredCount / pack.totalQuestions) * 100}%"></div>
               </div>
             </div>
           `
@@ -733,7 +916,7 @@ function renderCover() {
         }
 
         <button class="btn btn-primary" id="btn-start-exam">
-          ${hasDraft ? `Lanjutkan Ujian (${answeredCount}/50)` : "Mulai Mengerjakan Soal"}
+          ${hasDraft ? `Lanjutkan ${escapeHtml(pack.shortLabel)} (${answeredCount}/${pack.totalQuestions})` : `Mulai Ujian • ${escapeHtml(pack.shortLabel)}`}
         </button>
 
         ${
@@ -745,21 +928,23 @@ function renderCover() {
 
       <section class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;" id="btn-toggle-instructions">
-          <h3 class="card-title" style="margin:0;">Petunjuk Umum</h3>
+          <h3 class="card-title" style="margin:0;">Petunjuk Umum (${escapeHtml(pack.shortLabel)})</h3>
           <span style="font-size:13px;font-weight:700;color:var(--sky);">${state.showInstructions ? "Tutup" : "Buka"}</span>
         </div>
         ${
           state.showInstructions
             ? `
             <div class="instruction-list" style="margin-top:14px;">
-              ${GENERAL_INSTRUCTIONS.map(
-                (item, idx) => `
+              ${pack.generalInstructions
+                .map(
+                  (item, idx) => `
                 <div class="instruction-item">
                   <span class="instruction-num c${(idx % 4) + 1}">${idx + 1}</span>
                   <span>${escapeHtml(item)}</span>
                 </div>
               `
-              ).join("")}
+                )
+                .join("")}
             </div>
           `
             : ""
@@ -770,12 +955,14 @@ function renderCover() {
         <h3 class="card-title">Riwayat Nilai Kamu</h3>
         ${
           state.attempts.length === 0
-            ? `<p style="margin:0;font-size:13.5px;color:var(--ink-muted);line-height:1.5;">Belum ada riwayat ujian. Setelah menyelesaikan seluruh 50 soal, skormu akan otomatis tercatat di cache browser.</p>`
+            ? `<p style="margin:0;font-size:13.5px;color:var(--ink-muted);line-height:1.5;">Belum ada riwayat ujian. Setelah menyelesaikan soal, skormu akan otomatis tercatat di cache browser.</p>`
             : `
             <div style="display:flex;flex-direction:column;gap:10px;">
               ${state.attempts
-                .map((att) => {
-                  const pass = att.score >= 70;
+                .map((rawAtt) => {
+                  const att = sanitizeSubmissionPayload(rawAtt);
+                  const aPack = getExamPack(att.examId);
+                  const pass = aPack.essayCount > 0 ? att.score >= 28 : att.score >= 70;
                   const dt = new Date(att.completedAtMs || Date.now()).toLocaleString("id-ID", {
                     day: "2-digit",
                     month: "short",
@@ -783,13 +970,17 @@ function renderCover() {
                     hour: "2-digit",
                     minute: "2-digit"
                   });
+                  const scoreDetail =
+                    aPack.essayCount > 0
+                      ? `PG ${att.correctCount}/${aPack.mcqCount} (${att.score}/${aPack.maxPgScore}) • Uraian ${att.essayAnsweredCount}/${aPack.essayCount}`
+                      : `${att.correctCount}/${aPack.mcqCount} Benar • ${formatDurationId(att.durationSeconds)}`;
                   return `
                   <div style="display:flex;align-items:center;gap:8px;">
                     <button class="history-item" data-open-attempt="${escapeHtml(att.id)}">
                       <span class="score-pill ${pass ? "pass" : "warn"}">${att.score}</span>
                       <div style="flex:1;min-width:0;">
-                        <div style="font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(att.studentName || "Siswa Kelas IX")}</div>
-                        <div style="font-size:12.5px;font-weight:700;color:${pass ? "var(--mint)" : "var(--amber)"};">${att.correctCount}/50 Benar • ${formatDurationId(att.durationSeconds)}</div>
+                        <div style="font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(att.studentName || "Siswa")} <span style="font-size:11.5px;color:var(--sky);">(${escapeHtml(aPack.shortLabel)})</span></div>
+                        <div style="font-size:12.5px;font-weight:700;color:${pass ? "var(--mint)" : "var(--amber)"};">${escapeHtml(scoreDetail)}</div>
                         <div style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(dt)}</div>
                       </div>
                     </button>
@@ -807,12 +998,17 @@ function renderCover() {
 }
 
 function renderQuiz() {
-  const num = Math.min(TOTAL_QUESTIONS, Math.max(1, Number(state.progress.currentQuestion) || 1));
-  const q = QUESTIONS[num - 1];
-  const passage = q.passageId ? PASSAGES[q.passageId] : null;
-  const selected = state.progress.answers[num - 1];
+  const pack = getActivePack();
+  const num = Math.min(pack.totalQuestions, Math.max(1, Number(state.progress.currentQuestion) || 1));
+  const q = pack.questions[num - 1];
+  const passage = q.passageId ? pack.passages[q.passageId] : null;
+  const isEssay = q.type === "essay";
+  const essayIdx = isEssay ? q.number - pack.mcqCount - 1 : -1;
+  const currentEssayVal = isEssay ? state.progress.essayAnswers[essayIdx] || "" : "";
+  const selected = !isEssay ? state.progress.answers[num - 1] : "";
   const isFlagged = state.progress.flaggedQuestions.includes(num);
-  const answeredCount = countAnswered(state.progress.answers);
+  const answeredCount = countTotalAnswered(pack, state.progress);
+  const essayWords = currentEssayVal.trim() ? currentEssayVal.trim().split(/\s+/).length : 0;
 
   return `
     <header class="topbar">
@@ -824,10 +1020,10 @@ function renderQuiz() {
               ? `<span class="timer-pill ${state.progress.remainingSeconds < 0 ? "overtime" : state.progress.remainingSeconds <= 300 ? "urgent" : ""}" id="quiz-timer-pill">⏱ <span id="quiz-timer-text">${formatTimer(state.progress.remainingSeconds)}</span></span>`
               : ""
           }
-          ${renderCacheBadge()}
+          <span class="pastel-chip ${pack.accent}" style="padding:4px 9px;font-size:11px;">${escapeHtml(pack.shortLabel)}</span>
         </div>
         <div class="topbar-actions">
-          <button class="icon-btn" id="btn-open-map" aria-label="Peta 50 Soal" title="Daftar 50 Soal">⊞</button>
+          <button class="icon-btn" id="btn-open-map" aria-label="Peta ${pack.totalQuestions} Soal" title="Daftar ${pack.totalQuestions} Soal">⊞</button>
         </div>
       </div>
     </header>
@@ -835,24 +1031,26 @@ function renderQuiz() {
     <div class="quiz-strip-wrap">
       <div class="quiz-strip-inner">
         <div class="quiz-strip-meta">
-          <span style="color:var(--sky);">Soal ${num} dari ${TOTAL_QUESTIONS}</span>
-          <span style="color:var(--ink-muted);">${answeredCount}/50 Terjawab</span>
+          <span style="color:var(--sky);">Soal ${num} dari ${pack.totalQuestions}${isEssay ? " (Uraian)" : ""}</span>
+          <span style="color:var(--ink-muted);" id="quiz-answered-count">${answeredCount}/${pack.totalQuestions} Terjawab</span>
         </div>
         <div style="padding:0 14px;">
           <div class="progress-track" style="margin-top:0;height:6px;">
-            <div class="progress-fill" style="width:${(answeredCount / TOTAL_QUESTIONS) * 100}%"></div>
+            <div class="progress-fill" id="quiz-progress-fill" style="width:${(answeredCount / pack.totalQuestions) * 100}%"></div>
           </div>
         </div>
         <div class="quiz-strip-scroll">
-          ${QUESTIONS.map((item) => {
-            const ans = state.progress.answers[item.number - 1];
-            const flg = state.progress.flaggedQuestions.includes(item.number);
-            const cls = [
-              "q-pill",
-              item.number === num ? "active" : flg ? "flagged" : ans ? "answered" : ""
-            ].join(" ");
-            return `<button class="${cls}" data-num="${item.number}">${item.number}</button>`;
-          }).join("")}
+          ${pack.questions
+            .map((item) => {
+              const ans = isQuestionAnswered(pack, state.progress, item);
+              const flg = state.progress.flaggedQuestions.includes(item.number);
+              const cls = [
+                "q-pill",
+                item.number === num ? "active" : flg ? "flagged" : ans ? "answered" : ""
+              ].join(" ");
+              return `<button class="${cls}" data-num="${item.number}">${item.number}</button>`;
+            })
+            .join("")}
         </div>
       </div>
     </div>
@@ -882,7 +1080,7 @@ function renderQuiz() {
       <section class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span class="pastel-chip sky" style="padding:4px 10px;">Pertanyaan #${num}</span>
+            <span class="pastel-chip ${isEssay ? "indigo" : "sky"}" style="padding:4px 10px;">${isEssay ? `Uraian #${num}` : `Pertanyaan #${num}`}</span>
             ${q.chapter ? `<span class="pastel-chip mint" style="padding:4px 10px;">${escapeHtml(q.chapter)}</span>` : ""}
           </div>
           ${isFlagged ? `<span class="pastel-chip amber" style="padding:4px 10px;">⚑ Ragu-ragu</span>` : ""}
@@ -890,34 +1088,55 @@ function renderQuiz() {
         <p class="question-prompt">${num}. ${escapeHtml(q.prompt)}</p>
       </section>
 
-      <section class="options-stack">
-        ${["a", "b", "c", "d"]
-          .map((code) => {
-            const isSel = selected === code;
-            const upper = code.toUpperCase();
-            return `
-            <button class="option-btn ${isSel ? "selected" : ""}" data-option="${code}">
-              <span class="option-badge">${isSel ? "✓" : upper}</span>
-              <span class="option-text">${upper}. ${escapeHtml(q.options[code])}</span>
-            </button>
-          `;
-          })
-          .join("")}
-      </section>
+      ${
+        isEssay
+          ? `
+          <section class="essay-card">
+            <label class="field-label" for="input-essay-answer">Jawaban Uraian (Bahasa Inggris)</label>
+            <textarea
+              class="essay-textarea"
+              id="input-essay-answer"
+              data-essay-num="${num}"
+              maxlength="2000"
+              placeholder="Write your English answer clearly here..."
+            >${escapeHtml(currentEssayVal)}</textarea>
+            <div class="essay-meta">
+              <span>Tersimpan otomatis di browser</span>
+              <span id="essay-word-count">${essayWords} kata</span>
+            </div>
+          </section>
+        `
+          : `
+          <section class="options-stack">
+            ${["a", "b", "c", "d"]
+              .map((code) => {
+                const isSel = selected === code;
+                const upper = code.toUpperCase();
+                return `
+                <button class="option-btn ${isSel ? "selected" : ""}" data-option="${code}">
+                  <span class="option-badge">${isSel ? "✓" : upper}</span>
+                  <span class="option-text">${upper}. ${escapeHtml(q.options[code])}</span>
+                </button>
+              `;
+              })
+              .join("")}
+          </section>
+        `
+      }
     </main>
 
     <footer class="bottom-bar">
       <div class="bottom-bar-inner">
         ${
-          answeredCount === TOTAL_QUESTIONS
-            ? `<button class="ready-banner" id="btn-ready-submit">🎉 Seluruh 50 soal terjawab! Ketuk untuk lihat skor</button>`
+          answeredCount === pack.totalQuestions
+            ? `<button class="ready-banner" id="btn-ready-submit">🎉 Seluruh ${pack.totalQuestions} soal terjawab! Ketuk untuk lihat skor</button>`
             : ""
         }
         <div class="bottom-nav-row">
           <button class="btn btn-outline" id="btn-prev-q" ${num <= 1 ? "disabled" : ""}>← Kembali</button>
           <button class="btn ${isFlagged ? "btn-amber" : "btn-outline"}" id="btn-flag-q" style="width:auto;padding:12px 14px;">⚑ Ragu</button>
           ${
-            num < TOTAL_QUESTIONS
+            num < pack.totalQuestions
               ? `<button class="btn btn-primary" id="btn-next-q">Lanjut →</button>`
               : `<button class="btn btn-mint" id="btn-finish-q">✓ Selesai</button>`
           }
@@ -928,17 +1147,27 @@ function renderQuiz() {
 }
 
 function renderResult() {
-  const att = state.activeResultAttempt;
-  if (!att) {
+  const rawAtt = state.activeResultAttempt;
+  if (!rawAtt) {
     state.screen = "cover";
     return renderCover();
   }
 
-  const answeredCount = countAnswered(att.answers);
-  const unanswered = TOTAL_QUESTIONS - answeredCount;
-  const wrong = Math.max(0, TOTAL_QUESTIONS - att.correctCount - unanswered);
-  const predicate =
-    att.score >= 90
+  const att = sanitizeSubmissionPayload(rawAtt);
+  const pack = getExamPack(att.examId);
+  const answeredMcq = countMcqAnswered(att.answers);
+  const unansweredMcq = Math.max(0, pack.mcqCount - answeredMcq);
+  const wrongMcq = Math.max(0, pack.mcqCount - att.correctCount - unansweredMcq);
+  const hasEssay = pack.essayCount > 0;
+  const pct = pack.maxPgScore > 0 ? Math.round((att.score / pack.maxPgScore) * 100) : 0;
+
+  const predicate = hasEssay
+    ? pct >= 85
+      ? "PG Sangat Baik! (+ Uraian Dinilai Guru)"
+      : pct >= 70
+        ? "PG Bagus! (+ Uraian Dinilai Guru)"
+        : "PG Selesai (+ Uraian Dinilai Guru)"
+    : att.score >= 90
       ? "Luar Biasa! (Predikat A)"
       : att.score >= 75
         ? "Bagus Sekali! (Predikat B)"
@@ -970,18 +1199,28 @@ function renderResult() {
     <main class="main-content">
       <section class="score-white-hero">
         <div class="hero-ribbon"></div>
-        <span class="ss-exam-tag">BUKTI HASIL UAS BAHASA INGGRIS • KELAS IX</span>
-        <span class="pastel-chip mint">🏆 ${predicate}</span>
+        <span class="ss-exam-tag">BUKTI HASIL UAS BAHASA INGGRIS • ${escapeHtml(pack.badge)}</span>
+        <span class="pastel-chip mint">🏆 ${escapeHtml(predicate)}</span>
 
         <div class="score-circle">
           <span class="score-big">${att.score}</span>
-          <span style="font-size:13px;font-weight:700;color:var(--ink-muted);">dari 100</span>
+          <span style="font-size:13px;font-weight:700;color:var(--ink-muted);">${hasEssay ? `dari ${pack.maxPgScore} (PG)` : "dari 100"}</span>
         </div>
+
+        ${
+          hasEssay
+            ? `<div style="margin-bottom:10px;"><span class="pastel-chip indigo">✍️ Uraian dijawab: ${att.essayAnsweredCount}/${pack.essayCount} (Maks ${pack.maxEssayScore} Poin oleh Guru)</span></div>`
+            : ""
+        }
 
         <div class="ss-identity-box">
           <div class="ss-row">
+            <span class="ss-label">Paket Soal</span>
+            <span class="ss-val">${escapeHtml(pack.shortLabel)}</span>
+          </div>
+          <div class="ss-row">
             <span class="ss-label">Nama Siswa</span>
-            <span class="ss-val">${escapeHtml(att.studentName || "Siswa Kelas IX")}</span>
+            <span class="ss-val">${escapeHtml(att.studentName || "Siswa")}</span>
           </div>
           <div class="ss-row">
             <span class="ss-label">No. Absen / Kelas</span>
@@ -994,9 +1233,9 @@ function renderResult() {
         </div>
 
         <div class="stats-grid">
-          <div class="stat-box s1"><div class="stat-val">${att.correctCount}</div><div class="stat-lbl">Benar</div></div>
-          <div class="stat-box s2"><div class="stat-val">${wrong}</div><div class="stat-lbl">Salah</div></div>
-          <div class="stat-box s3"><div class="stat-val">${unanswered}</div><div class="stat-lbl">Kosong</div></div>
+          <div class="stat-box s1"><div class="stat-val">${att.correctCount}</div><div class="stat-lbl">Benar PG</div></div>
+          <div class="stat-box s2"><div class="stat-val">${wrongMcq}</div><div class="stat-lbl">Salah PG</div></div>
+          <div class="stat-box s3"><div class="stat-val">${hasEssay ? `${att.essayAnsweredCount}/${pack.essayCount}` : unansweredMcq}</div><div class="stat-lbl">${hasEssay ? "Uraian" : "Kosong"}</div></div>
           <div class="stat-box s4"><div class="stat-val">${formatTimer(att.durationSeconds)}</div><div class="stat-lbl">Durasi</div></div>
         </div>
 
@@ -1011,37 +1250,60 @@ function renderResult() {
       <section class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
           <div>
-            <h3 class="card-title" style="margin-bottom:2px;">Rekap Jawabanmu (1–50)</h3>
+            <h3 class="card-title" style="margin-bottom:2px;">Rekap Jawabanmu (1–${pack.totalQuestions})</h3>
             <p style="margin:0;font-size:12.5px;color:var(--ink-muted);">Ringkasan pilihan yang kamu kirim pada ujian ini.</p>
           </div>
           <button type="button" class="btn-mini-view" id="btn-toggle-result-detail">
-            ${state.resultShowAllDetail ? "Tutup Detail 1–50" : "📋 View All Pilihan (1–50)"}
+            ${state.resultShowAllDetail ? `Tutup Detail 1–${pack.totalQuestions}` : `📋 View All Pilihan (1–${pack.totalQuestions})`}
           </button>
         </div>
         <div class="student-recap-grid">
-          ${QUESTIONS.map((q) => {
-            const chosen = att.answers[q.number - 1];
-            return `<div class="recap-cell ${chosen ? "filled" : "empty"}">${q.number}. ${chosen ? chosen.toUpperCase() : "—"}</div>`;
-          }).join("")}
+          ${pack.questions
+            .map((q) => {
+              if (q.type === "essay") {
+                const essayIdx = q.number - pack.mcqCount - 1;
+                const hasText = Boolean((att.essayAnswers?.[essayIdx] || "").trim());
+                return `<div class="recap-cell ${hasText ? "filled" : "empty"}">${q.number}. ${hasText ? "✎" : "—"}</div>`;
+              }
+              const chosen = att.answers[q.number - 1];
+              return `<div class="recap-cell ${chosen ? "filled" : "empty"}">${q.number}. ${chosen ? chosen.toUpperCase() : "—"}</div>`;
+            })
+            .join("")}
         </div>
         ${
           state.resultShowAllDetail
             ? `
             <div class="recap-detail-list">
-              ${QUESTIONS.map((q) => {
-                const chosen = att.answers[q.number - 1];
-                const chosenText = chosen ? `${chosen.toUpperCase()}. ${q.options[chosen]}` : "Tidak dijawab (Kosong)";
-                return `
-                  <div class="recap-detail-item">
-                    <div class="recap-detail-head">
-                      <span style="color:var(--ink);">Soal #${q.number}</span>
-                      <span class="pastel-chip ${chosen ? "sky" : "amber"}" style="padding:2px 8px;font-size:11px;">${chosen ? `Dipilih: ${chosen.toUpperCase()}` : "Kosong"}</span>
+              ${pack.questions
+                .map((q) => {
+                  if (q.type === "essay") {
+                    const essayIdx = q.number - pack.mcqCount - 1;
+                    const essayText = (att.essayAnswers?.[essayIdx] || "").trim();
+                    return `
+                      <div class="recap-detail-item">
+                        <div class="recap-detail-head">
+                          <span style="color:var(--ink);">Uraian #${q.number}</span>
+                          <span class="pastel-chip ${essayText ? "indigo" : "amber"}" style="padding:2px 8px;font-size:11px;">${essayText ? "Dijawab" : "Kosong"}</span>
+                        </div>
+                        <div class="recap-detail-prompt">${escapeHtml(q.prompt)}</div>
+                        <div class="recap-detail-choice" style="color:${essayText ? "var(--indigo)" : "var(--ink-muted)"};white-space:pre-wrap;">${escapeHtml(essayText || "Tidak dijawab (Kosong)")}</div>
+                      </div>
+                    `;
+                  }
+                  const chosen = att.answers[q.number - 1];
+                  const chosenText = chosen ? `${chosen.toUpperCase()}. ${q.options[chosen]}` : "Tidak dijawab (Kosong)";
+                  return `
+                    <div class="recap-detail-item">
+                      <div class="recap-detail-head">
+                        <span style="color:var(--ink);">Soal #${q.number}</span>
+                        <span class="pastel-chip ${chosen ? "sky" : "amber"}" style="padding:2px 8px;font-size:11px;">${chosen ? `Dipilih: ${chosen.toUpperCase()}` : "Kosong"}</span>
+                      </div>
+                      <div class="recap-detail-prompt">${escapeHtml(q.prompt)}</div>
+                      <div class="recap-detail-choice" style="color:${chosen ? "var(--sky)" : "var(--ink-muted)"};">${escapeHtml(chosenText)}</div>
                     </div>
-                    <div class="recap-detail-prompt">${escapeHtml(q.prompt)}</div>
-                    <div class="recap-detail-choice" style="color:${chosen ? "var(--sky)" : "var(--ink-muted)"};">${escapeHtml(chosenText)}</div>
-                  </div>
-                `;
-              }).join("")}
+                  `;
+                })
+                .join("")}
             </div>
           `
             : ""
@@ -1053,28 +1315,29 @@ function renderResult() {
 
 function renderModal() {
   if (!state.modal) return "";
+  const pack = getActivePack();
 
   if (state.modal === "map") {
     const num = Number(state.progress.currentQuestion) || 1;
-    const answeredCount = countAnswered(state.progress.answers);
-    const list = QUESTIONS.filter((q) => {
-      if (state.mapFilter === "unanswered") return !state.progress.answers[q.number - 1];
+    const answeredCount = countTotalAnswered(pack, state.progress);
+    const list = pack.questions.filter((q) => {
+      if (state.mapFilter === "unanswered") return !isQuestionAnswered(pack, state.progress, q);
       if (state.mapFilter === "flagged") return state.progress.flaggedQuestions.includes(q.number);
       return true;
     });
 
     return `
       <div class="backdrop" id="modal-backdrop">
-        <div class="sheet" role="dialog" aria-modal="true" aria-label="Peta 50 Soal">
+        <div class="sheet" role="dialog" aria-modal="true" aria-label="Peta ${pack.totalQuestions} Soal">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <div>
-              <h3 class="card-title" style="margin:0;">Peta 50 Soal</h3>
-              <span style="font-size:12.5px;color:var(--ink-muted);">${answeredCount}/50 Terjawab • ${state.progress.flaggedQuestions.length} Ragu-ragu</span>
+              <h3 class="card-title" style="margin:0;">Peta ${pack.totalQuestions} Soal</h3>
+              <span style="font-size:12.5px;color:var(--ink-muted);">${answeredCount}/${pack.totalQuestions} Terjawab • ${state.progress.flaggedQuestions.length} Ragu-ragu</span>
             </div>
             <button class="btn btn-mint" id="btn-sheet-submit" style="width:auto;min-height:40px;padding:8px 14px;font-size:13px;">Kumpulkan</button>
           </div>
           <div class="filter-row">
-            <button class="filter-chip ${state.mapFilter === "all" ? "active" : ""}" data-mfilter="all">Semua (50)</button>
+            <button class="filter-chip ${state.mapFilter === "all" ? "active" : ""}" data-mfilter="all">Semua (${pack.totalQuestions})</button>
             <button class="filter-chip ${state.mapFilter === "unanswered" ? "active" : ""}" data-mfilter="unanswered">Belum Dijawab</button>
             <button class="filter-chip ${state.mapFilter === "flagged" ? "active" : ""}" data-mfilter="flagged">Ragu-ragu</button>
           </div>
@@ -1084,14 +1347,22 @@ function renderModal() {
                 ? `<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--ink-muted);font-size:13.5px;">Tidak ada soal pada kategori ini.</div>`
                 : list
                     .map((q) => {
-                      const ans = state.progress.answers[q.number - 1];
+                      const ans = isQuestionAnswered(pack, state.progress, q);
                       const flg = state.progress.flaggedQuestions.includes(q.number);
                       const cls = [
                         "map-cell",
                         flg ? "flagged" : ans ? "answered" : "",
                         q.number === num ? "current" : ""
                       ].join(" ");
-                      return `<button class="${cls}" data-map-jump="${q.number}">${ans ? `${q.number}.${ans}` : q.number}</button>`;
+                      const label =
+                        q.type === "essay"
+                          ? ans
+                            ? `${q.number}.✎`
+                            : `${q.number}`
+                          : state.progress.answers[q.number - 1]
+                            ? `${q.number}.${state.progress.answers[q.number - 1]}`
+                            : `${q.number}`;
+                      return `<button class="${cls}" data-map-jump="${q.number}">${label}</button>`;
                     })
                     .join("")
             }
@@ -1102,22 +1373,24 @@ function renderModal() {
   }
 
   if (state.modal === "submit") {
-    const answeredCount = countAnswered(state.progress.answers);
-    const unanswered = TOTAL_QUESTIONS - answeredCount;
-    const firstEmptyIdx = state.progress.answers.findIndex((a) => !a);
-    const firstEmptyNum = firstEmptyIdx >= 0 ? firstEmptyIdx + 1 : null;
+    const answeredCount = countTotalAnswered(pack, state.progress);
+    const unanswered = pack.totalQuestions - answeredCount;
+    const firstEmptyQuestion = pack.questions.find(
+      (q) => !isQuestionAnswered(pack, state.progress, q)
+    );
+    const firstEmptyNum = firstEmptyQuestion ? firstEmptyQuestion.number : null;
 
     return `
       <div class="backdrop center" id="modal-backdrop">
         <div class="dialog" role="dialog" aria-modal="true">
           <h3 class="card-title" style="margin:0;">
-            ${unanswered === 0 ? "Kumpulkan Semua 50 Jawaban?" : `Masih Ada ${unanswered} Soal Kosong`}
+            ${unanswered === 0 ? `Kumpulkan Semua ${pack.totalQuestions} Jawaban?` : `Masih Ada ${unanswered} Soal Kosong`}
           </h3>
           <p style="margin:0;font-size:14px;line-height:1.5;color:var(--ink-muted);">
             ${
               unanswered === 0
-                ? "Seluruh 50 soal telah terjawab. Skor akhirmu akan langsung muncul setelah dikumpulkan."
-                : `Kamu baru menjawab ${answeredCount} dari 50 soal. Sebaiknya lengkapi seluruh soal sebelum mengumpulkan.`
+                ? `Seluruh ${pack.totalQuestions} soal pada paket ${escapeHtml(pack.shortLabel)} telah dijawab. Skor PG akhirmu akan langsung muncul setelah dikumpulkan.`
+                : `Kamu baru menjawab ${answeredCount} dari ${pack.totalQuestions} soal. Sebaiknya lengkapi seluruh soal sebelum mengumpulkan.`
             }
           </p>
           <div style="display:flex;gap:10px;justify-content:flex-end;">
@@ -1165,7 +1438,7 @@ function renderModal() {
         <div class="dialog" role="dialog" aria-modal="true">
           <h3 class="card-title" style="margin:0;">Mulai Ulang Ujian?</h3>
           <p style="margin:0;font-size:14px;line-height:1.5;color:var(--ink-muted);">
-            Semua jawaban sementara pada sesi ini akan dihapus dan waktu direset ke 90 menit.
+            Semua jawaban sementara pada paket ${escapeHtml(pack.shortLabel)} akan dihapus dan waktu direset ke 90 menit.
           </p>
           <div style="display:flex;gap:10px;">
             <button class="btn btn-outline" id="btn-close-modal">Batal</button>
@@ -1182,9 +1455,14 @@ function renderModal() {
       : null;
 
     if (selectedStudent) {
+      const sPack = getExamPack(selectedStudent.examId);
+      const essayNote =
+        sPack.essayCount > 0
+          ? ` • Uraian ${selectedStudent.essayAnsweredCount}/${sPack.essayCount}`
+          : "";
       return `
         <div class="backdrop" id="modal-backdrop">
-          <div class="sheet teacher-sheet" role="dialog" aria-modal="true" aria-label="Detail Recap Jawaban 1-50">
+          <div class="sheet teacher-sheet" role="dialog" aria-modal="true" aria-label="Detail Recap Jawaban 1-${sPack.totalQuestions}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
               <div style="display:flex;align-items:center;gap:8px;min-width:0;">
                 <button class="icon-btn" id="btn-teacher-back-list" aria-label="Kembali ke Daftar">←</button>
@@ -1193,7 +1471,7 @@ function renderModal() {
                     #${selectedStudent.arrivalRank} ${escapeHtml(selectedStudent.studentName)}
                   </h3>
                   <div style="font-size:11.5px;color:var(--ink-muted);">
-                    ${selectedStudent.studentNumber ? `${escapeHtml(selectedStudent.studentNumber)} • ` : ""}Skor ${selectedStudent.score}/100 (${selectedStudent.correctCount} B / ${selectedStudent.wrongCount} S / ${selectedStudent.unansweredCount} K)
+                    ${escapeHtml(sPack.shortLabel)} • ${selectedStudent.studentNumber ? `${escapeHtml(selectedStudent.studentNumber)} • ` : ""}Skor PG ${selectedStudent.score}/${sPack.maxPgScore} (${selectedStudent.correctCount} B / ${selectedStudent.wrongCount} S / ${selectedStudent.unansweredCount} K${essayNote})
                   </div>
                 </div>
               </div>
@@ -1201,7 +1479,7 @@ function renderModal() {
             </div>
 
             <div class="filter-row" style="flex-shrink:0;">
-              <button class="filter-chip ${state.teacherDetailFilter === "all" ? "active" : ""}" data-tdfilter="all">Semua (50)</button>
+              <button class="filter-chip ${state.teacherDetailFilter === "all" ? "active" : ""}" data-tdfilter="all">Semua (${sPack.totalQuestions})</button>
               <button class="filter-chip ${state.teacherDetailFilter === "correct" ? "active" : ""}" data-tdfilter="correct">Benar (${selectedStudent.correctCount})</button>
               <button class="filter-chip ${state.teacherDetailFilter === "wrong" ? "active" : ""}" data-tdfilter="wrong">Salah (${selectedStudent.wrongCount})</button>
               <button class="filter-chip ${state.teacherDetailFilter === "empty" ? "active" : ""}" data-tdfilter="empty">Kosong (${selectedStudent.unansweredCount})</button>
@@ -1241,6 +1519,15 @@ function renderModal() {
           </div>
 
           <input class="input" id="input-teacher-search" type="search" placeholder="Cari nama atau no. absen (mis. 15)..." value="${escapeHtml(state.teacherSearch)}" style="height:42px;font-size:13.5px;flex-shrink:0;" />
+
+          <div class="filter-row" style="flex-shrink:0;">
+            <button class="filter-chip ${state.teacherExamFilter === "all" ? "active" : ""}" data-tefilter="all">Semua Paket</button>
+            ${EXAM_PACKS.map(
+              (p) => `
+              <button class="filter-chip ${state.teacherExamFilter === p.id ? "active" : ""}" data-tefilter="${escapeHtml(p.id)}">${escapeHtml(p.shortLabel)}</button>
+            `
+            ).join("")}
+          </div>
 
           <div class="filter-row" style="flex-shrink:0;">
             <button class="filter-chip ${state.teacherSort === "newest" ? "active" : ""}" data-tsort="newest">Terbaru</button>
@@ -1303,7 +1590,6 @@ function getMergedTeacherSubmissions() {
     byId.set(clean.id, clean);
   }
 
-  // Arrival rank strictly based on earliest submission timestamp
   const chronological = [...byId.values()].sort(
     (a, b) => (a.completedAtMs || 0) - (b.completedAtMs || 0)
   );
@@ -1339,10 +1625,15 @@ function formatTeacherSyncStatus() {
 
 function renderTeacherLiveBody() {
   const all = getMergedTeacherSubmissions();
-  const count = all.length;
-  const avg = count ? Math.round(all.reduce((s, a) => s + a.score, 0) / count) : 0;
-  const maxScore = count ? Math.max(...all.map((a) => a.score)) : 0;
-  const firstSubmitter = count ? all[0] : null;
+  const scoped =
+    state.teacherExamFilter === "all"
+      ? all
+      : all.filter((item) => item.examId === state.teacherExamFilter);
+
+  const count = scoped.length;
+  const avg = count ? Math.round(scoped.reduce((s, a) => s + a.score, 0) / count) : 0;
+  const maxScore = count ? Math.max(...scoped.map((a) => a.score)) : 0;
+  const firstSubmitter = count ? scoped[0] : null;
   const firstLabel = firstSubmitter
     ? firstSubmitter.studentNumber
       ? firstSubmitter.studentNumber.split("/")[0].trim()
@@ -1350,11 +1641,12 @@ function renderTeacherLiveBody() {
     : "—";
 
   const query = state.teacherSearch.trim().toLowerCase();
-  let filtered = all.filter((item) => {
+  let filtered = scoped.filter((item) => {
     if (!query) return true;
     return (
       item.studentName.toLowerCase().includes(query) ||
-      item.studentNumber.toLowerCase().includes(query)
+      item.studentNumber.toLowerCase().includes(query) ||
+      item.examTitle.toLowerCase().includes(query)
     );
   });
 
@@ -1383,16 +1675,21 @@ function renderTeacherLiveBody() {
     ${
       filtered.length === 0
         ? `<div style="text-align:center;padding:24px 12px;color:var(--ink-muted);font-size:13.5px;">
-            ${count === 0 ? "Belum ada murid yang submit ujian. Saat murid pertama selesai (misalnya absen 15), namanya akan langsung muncul di sini dengan badge #1." : "Tidak ada murid yang cocok dengan pencarian."}
+            ${count === 0 ? "Belum ada murid yang submit ujian pada kategori ini. Saat murid selesai submit, namanya akan langsung muncul di sini dengan badge #1." : "Tidak ada murid yang cocok dengan pencarian."}
            </div>`
         : filtered
             .map((item) => {
-              const pass = item.score >= 70;
+              const sPack = getExamPack(item.examId);
+              const pass = sPack.essayCount > 0 ? item.score >= 28 : item.score >= 70;
               const timeExact = new Date(item.completedAtMs).toLocaleTimeString("id-ID", {
                 hour: "2-digit",
                 minute: "2-digit",
                 second: "2-digit"
               });
+              const essayBadge =
+                sPack.essayCount > 0
+                  ? ` • Uraian ${item.essayAnsweredCount}/${sPack.essayCount}`
+                  : "";
               return `
                 <div class="teacher-row">
                   <span class="rank-badge ${item.arrivalRank === 1 ? "first" : ""}" title="Urutan submit ke-${item.arrivalRank}">#${item.arrivalRank}</span>
@@ -1401,12 +1698,12 @@ function renderTeacherLiveBody() {
                       ${escapeHtml(item.studentName)}
                       ${item.studentNumber ? `<span style="color:var(--sky);font-size:12.5px;"> (${escapeHtml(item.studentNumber)})</span>` : ""}
                     </div>
-                    <div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">
-                      🕒 ${escapeHtml(timeExact)} • ${item.correctCount} B / ${item.wrongCount} S / ${item.unansweredCount} K • ${formatDurationId(item.durationSeconds)}
+                    <div style="font-size:11.5px;color:var(--ink-muted);margin-top:2px;">
+                      <strong style="color:var(--indigo);">${escapeHtml(sPack.shortLabel)}</strong> • 🕒 ${escapeHtml(timeExact)} • ${item.correctCount} B / ${item.wrongCount} S / ${item.unansweredCount} K${essayBadge}
                     </div>
                   </div>
-                  <button type="button" class="btn-mini-view" data-teacher-recap="${escapeHtml(item.id)}">Lihat 1–50</button>
-                  <span class="score-pill ${pass ? "pass" : "warn"}" style="width:46px;height:46px;font-size:17px;">${item.score}</span>
+                  <button type="button" class="btn-mini-view" data-teacher-recap="${escapeHtml(item.id)}">Lihat 1–${sPack.totalQuestions}</button>
+                  <span class="score-pill ${pass ? "pass" : "warn"}" style="width:46px;height:46px;font-size:16px;" title="${sPack.essayCount > 0 ? `Skor PG maks ${sPack.maxPgScore}` : "Skor maks 100"}">${item.score}</span>
                 </div>
               `;
             })
@@ -1416,8 +1713,20 @@ function renderTeacherLiveBody() {
 }
 
 function renderTeacherStudentRecapBody(student) {
-  const answers = sanitizeAnswers(student.answers);
-  const filteredQuestions = QUESTIONS.filter((q) => {
+  const sPack = getExamPack(student.examId);
+  const answers = sanitizeAnswers(student.answers, sPack.mcqCount);
+  const essayAnswers = sanitizeEssayAnswers(student.essayAnswers, sPack.essayCount);
+
+  const filteredQuestions = sPack.questions.filter((q) => {
+    if (q.type === "essay") {
+      if (state.teacherDetailFilter === "correct" || state.teacherDetailFilter === "wrong") {
+        return false;
+      }
+      const essayIdx = q.number - sPack.mcqCount - 1;
+      const hasText = Boolean((essayAnswers[essayIdx] || "").trim());
+      if (state.teacherDetailFilter === "empty") return !hasText;
+      return true;
+    }
     const chosen = answers[q.number - 1];
     if (state.teacherDetailFilter === "correct") return chosen === q.correct;
     if (state.teacherDetailFilter === "wrong") return Boolean(chosen) && chosen !== q.correct;
@@ -1427,11 +1736,18 @@ function renderTeacherStudentRecapBody(student) {
 
   return `
     <div class="student-recap-grid">
-      ${QUESTIONS.map((q) => {
-        const chosen = answers[q.number - 1];
-        const cls = !chosen ? "empty" : chosen === q.correct ? "correct" : "wrong";
-        return `<div class="recap-cell ${cls}">${q.number}. ${chosen ? chosen.toUpperCase() : "—"}</div>`;
-      }).join("")}
+      ${sPack.questions
+        .map((q) => {
+          if (q.type === "essay") {
+            const essayIdx = q.number - sPack.mcqCount - 1;
+            const hasText = Boolean((essayAnswers[essayIdx] || "").trim());
+            return `<div class="recap-cell ${hasText ? "filled" : "empty"}">${q.number}. ${hasText ? "✎" : "—"}</div>`;
+          }
+          const chosen = answers[q.number - 1];
+          const cls = !chosen ? "empty" : chosen === q.correct ? "correct" : "wrong";
+          return `<div class="recap-cell ${cls}">${q.number}. ${chosen ? chosen.toUpperCase() : "—"}</div>`;
+        })
+        .join("")}
     </div>
 
     <div class="recap-detail-list">
@@ -1440,13 +1756,28 @@ function renderTeacherStudentRecapBody(student) {
           ? `<div style="text-align:center;padding:18px;color:var(--ink-muted);font-size:13px;">Tidak ada soal pada filter ini.</div>`
           : filteredQuestions
               .map((q) => {
+                if (q.type === "essay") {
+                  const essayIdx = q.number - sPack.mcqCount - 1;
+                  const essayText = (essayAnswers[essayIdx] || "").trim();
+                  return `
+                    <div class="recap-detail-item">
+                      <div class="recap-detail-head">
+                        <span>Uraian #${q.number}</span>
+                        <span class="pastel-chip ${essayText ? "indigo" : "amber"}" style="padding:2px 8px;font-size:11px;">${essayText ? "Perlu Nilai Guru (Maks 12)" : "Kosong"}</span>
+                      </div>
+                      <div class="recap-detail-prompt">${escapeHtml(q.prompt)}</div>
+                      <div class="recap-detail-choice" style="color:${essayText ? "var(--ink)" : "var(--ink-muted)"};white-space:pre-wrap;">Jawaban murid: ${escapeHtml(essayText || "Tidak dijawab")}</div>
+                      ${q.rubric ? `<div class="teacher-rubric-box">Panduan nilai: ${escapeHtml(q.rubric)}</div>` : ""}
+                    </div>
+                  `;
+                }
                 const chosen = answers[q.number - 1];
                 const isCorrect = chosen === q.correct;
                 const statusBadge = !chosen
-                  ? `<span class="pastel-chip amber" style="padding:2px 8px;font-size:11px;">Kosong</span>`
+                  ? `<span class="pastel-chip amber" style="padding:2px 8px;font-size:11px;">Kosong (Kunci: ${q.correct.toUpperCase()})</span>`
                   : isCorrect
                     ? `<span class="pastel-chip mint" style="padding:2px 8px;font-size:11px;">✓ Benar (${chosen.toUpperCase()})</span>`
-                    : `<span class="pastel-chip coral" style="padding:2px 8px;font-size:11px;">✕ Salah (${chosen.toUpperCase()})</span>`;
+                    : `<span class="pastel-chip coral" style="padding:2px 8px;font-size:11px;">✕ Salah (${chosen.toUpperCase()} • Kunci: ${q.correct.toUpperCase()})</span>`;
                 const chosenText = chosen
                   ? `${chosen.toUpperCase()}. ${q.options[chosen]}`
                   : "Tidak dijawab";
@@ -1498,26 +1829,53 @@ function bindTeacherRowRecapButtons() {
 }
 
 function exportTeacherCsv() {
-  const rows = getMergedTeacherSubmissions();
+  const all = getMergedTeacherSubmissions();
+  const rows =
+    state.teacherExamFilter === "all"
+      ? all
+      : all.filter((r) => r.examId === state.teacherExamFilter);
+
   if (rows.length === 0) {
     showToast("Belum ada data nilai untuk diexport.");
     return;
   }
-  const header = ["Urutan", "Waktu Submit", "Nama Siswa", "No Absen / Kelas", "Nilai", "Benar", "Salah", "Kosong", "Durasi"];
+  const header = [
+    "Urutan",
+    "Paket Soal",
+    "Waktu Submit",
+    "Nama Siswa",
+    "No Absen / Kelas",
+    "Skor PG",
+    "Benar PG",
+    "Salah PG",
+    "Kosong PG",
+    "Uraian Dijawab",
+    "Durasi",
+    "Uraian 21",
+    "Uraian 22",
+    "Uraian 23",
+    "Uraian 24",
+    "Uraian 25"
+  ];
   const lines = [
     header.join(","),
     ...rows.map((r) => {
       const dt = new Date(r.completedAtMs).toLocaleString("id-ID");
+      const esc = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+      const essays = Array.from({ length: 5 }, (_, i) => esc(r.essayAnswers?.[i] || ""));
       return [
         r.arrivalRank,
-        `"${dt.replaceAll('"', '""')}"`,
-        `"${r.studentName.replaceAll('"', '""')}"`,
-        `"${r.studentNumber.replaceAll('"', '""')}"`,
+        esc(r.examTitle),
+        esc(dt),
+        esc(r.studentName),
+        esc(r.studentNumber),
         r.score,
         r.correctCount,
         r.wrongCount,
         r.unansweredCount,
-        `"${formatDurationId(r.durationSeconds)}"`
+        r.essayAnsweredCount || 0,
+        esc(formatDurationId(r.durationSeconds)),
+        ...essays
       ].join(",");
     })
   ];
@@ -1525,7 +1883,7 @@ function exportTeacherCsv() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `rekap-uas-inggris-ix-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `rekap-uas-inggris-${new Date().toISOString().slice(0, 10)}.csv`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -1553,15 +1911,26 @@ function bindEvents() {
     render();
   });
 
+  document.querySelectorAll("[data-select-pack]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-select-pack");
+      if (id) selectExamPack(id);
+    });
+  });
+
   const nameInput = document.getElementById("input-student-name");
   nameInput?.addEventListener("input", (e) => {
-    state.progress.studentName = e.target.value.slice(0, 80);
+    const val = e.target.value.slice(0, 80);
+    state.identity.studentName = val;
+    state.progress.studentName = val;
     persistLocalProgress();
   });
 
   const numInput = document.getElementById("input-student-number");
   numInput?.addEventListener("input", (e) => {
-    state.progress.studentNumber = e.target.value.slice(0, 30);
+    const val = e.target.value.slice(0, 30);
+    state.identity.studentNumber = val;
+    state.progress.studentNumber = val;
     persistLocalProgress();
   });
 
@@ -1584,6 +1953,7 @@ function bindEvents() {
       const found = state.attempts.find((a) => a.id === id);
       if (found) {
         state.activeResultAttempt = found;
+        state.resultShowAllDetail = false;
         state.screen = "result";
         render();
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1629,6 +1999,12 @@ function bindEvents() {
     });
   });
 
+  const essayInput = document.getElementById("input-essay-answer");
+  essayInput?.addEventListener("input", (e) => {
+    const qNum = Number(e.target.getAttribute("data-essay-num"));
+    updateEssayAnswer(qNum, e.target.value);
+  });
+
   document.getElementById("btn-prev-q")?.addEventListener("click", () => {
     goToQuestion((Number(state.progress.currentQuestion) || 1) - 1);
   });
@@ -1660,7 +2036,12 @@ function bindEvents() {
     state.screen = "cover";
     render();
   });
-  document.getElementById("btn-result-retake")?.addEventListener("click", startFreshExam);
+  document.getElementById("btn-result-retake")?.addEventListener("click", () => {
+    if (state.activeResultAttempt?.examId) {
+      state.selectedExamId = getExamPack(state.activeResultAttempt.examId).id;
+    }
+    startFreshExam();
+  });
   document.getElementById("btn-toggle-result-detail")?.addEventListener("click", () => {
     state.resultShowAllDetail = !state.resultShowAllDetail;
     render();
@@ -1719,6 +2100,13 @@ function bindEvents() {
   document.querySelectorAll("[data-tdfilter]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.teacherDetailFilter = btn.getAttribute("data-tdfilter");
+      render();
+    });
+  });
+
+  document.querySelectorAll("[data-tefilter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.teacherExamFilter = btn.getAttribute("data-tefilter");
       render();
     });
   });
