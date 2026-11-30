@@ -1,4 +1,5 @@
 import { GENERAL_INSTRUCTIONS, PASSAGES, QUESTIONS } from "./questions.js";
+import { DEFAULT_SYNC_URL } from "./sync-config.js";
 
 const TOTAL_QUESTIONS = 50;
 const TOTAL_SECONDS = 5400; // 90 menit
@@ -6,8 +7,28 @@ const TOTAL_SECONDS = 5400; // 90 menit
 const STORAGE_KEYS = {
   PROGRESS: "uas_inggris_ix_progress_v1",
   ATTEMPTS: "uas_inggris_ix_attempts_v1",
-  PREFS: "uas_inggris_ix_prefs_v1"
+  PREFS: "uas_inggris_ix_prefs_v1",
+  SYNC_URL: "uas_inggris_ix_sync_url_v1"
 };
+
+const APPS_SCRIPT_TEMPLATE = `function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["ID", "Waktu Submit", "Nama Siswa", "No Absen / Kelas", "Skor", "Benar", "Salah", "Kosong", "Durasi (dtk)", "TimestampMs"]);
+  }
+  var d = JSON.parse(e.postData.contents);
+  sheet.appendRow([d.id, new Date(d.completedAtMs).toLocaleString("id-ID"), d.studentName, d.studentNumber, d.score, d.correctCount, d.wrongCount, d.unansweredCount, d.durationSeconds, d.completedAtMs]);
+  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+}
+function doGet() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var rows = sheet.getDataRange().getValues();
+  var out = [];
+  for (var i = 1; i < rows.length; i++) {
+    out.push({ id: String(rows[i][0]), studentName: String(rows[i][2]), studentNumber: String(rows[i][3]), score: Number(rows[i][4]), correctCount: Number(rows[i][5]), wrongCount: Number(rows[i][6]), unansweredCount: Number(rows[i][7]), durationSeconds: Number(rows[i][8]), completedAtMs: Number(rows[i][9]) });
+  }
+  return ContentService.createTextOutput(JSON.stringify({ submissions: out })).setMimeType(ContentService.MimeType.JSON);
+}`;
 
 function createEmptyAnswers() {
   return Array.from({ length: TOTAL_QUESTIONS }, () => "");
@@ -93,6 +114,22 @@ const storedPrefs = loadJson(STORAGE_KEYS.PREFS, {
   darkTheme: false
 });
 
+function resolveInitialSyncUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = (params.get("sync") || "").trim();
+    if (fromQuery && /^https?:\/\//i.test(fromQuery)) {
+      localStorage.setItem(STORAGE_KEYS.SYNC_URL, fromQuery);
+      return fromQuery;
+    }
+    const saved = (localStorage.getItem(STORAGE_KEYS.SYNC_URL) || "").trim();
+    if (saved) return saved;
+  } catch {
+    // Ignore storage/URL access errors
+  }
+  return (DEFAULT_SYNC_URL || "").trim();
+}
+
 const state = {
   screen: "cover", // "cover" | "quiz" | "result"
   isOnline: navigator.onLine,
@@ -116,13 +153,26 @@ const state = {
   showInstructions: true,
   passageExpanded: true,
   mapFilter: "all", // "all" | "unanswered" | "flagged"
-  modal: null, // null | "map" | "submit" | "settings" | "reset"
-  toast: null
+  modal: null, // null | "map" | "submit" | "settings" | "reset" | "teacher"
+  toast: null,
+  syncUrl: resolveInitialSyncUrl(),
+  remoteSubmissions: [],
+  teacherSearch: "",
+  teacherSort: "newest", // "newest" | "arrival" | "absen" | "score"
+  teacherShowSetup: false,
+  teacherShowScript: false,
+  teacherLastSyncMs: 0,
+  teacherSyncError: null,
+  teacherLoading: false
 };
 
 let timerHandle = null;
 let timerTickCounter = 0;
 let toastHandle = null;
+let teacherEventSource = null;
+let teacherPollHandle = null;
+const scoreChannel =
+  typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("uas_inggris_ix_scores") : null;
 
 function applyThemeAndScale() {
   document.documentElement.dataset.theme = state.prefs.darkTheme ? "dark" : "light";
@@ -172,6 +222,233 @@ function deleteAttempt(attemptId) {
   persistLocalAttempts();
   render();
   showToast("Riwayat nilai dihapus dari cache browser.");
+}
+
+function isFirebaseRtdbUrl(url) {
+  return /firebaseio\.com|firebasedatabase\.app/i.test(url || "");
+}
+
+function normalizeBaseUrl(url) {
+  return String(url || "").trim().replace(/\/+$/, "");
+}
+
+function sanitizeSubmissionPayload(att) {
+  const answers = Array.isArray(att.answers) ? att.answers : [];
+  const answered = countAnswered(answers);
+  const unansweredCount =
+    typeof att.unansweredCount === "number"
+      ? att.unansweredCount
+      : Math.max(0, TOTAL_QUESTIONS - answered);
+  const correctCount = Number(att.correctCount) || 0;
+  const wrongCount =
+    typeof att.wrongCount === "number"
+      ? att.wrongCount
+      : Math.max(0, TOTAL_QUESTIONS - correctCount - unansweredCount);
+
+  return {
+    id: String(att.id || `att_${Date.now()}`),
+    studentName: String(att.studentName || "Siswa Kelas IX").slice(0, 80),
+    studentNumber: String(att.studentNumber || "").slice(0, 30),
+    score: Number(att.score) || 0,
+    correctCount,
+    wrongCount,
+    unansweredCount,
+    durationSeconds: Number(att.durationSeconds) || 0,
+    completedAtMs: Number(att.completedAtMs) || Date.now()
+  };
+}
+
+async function pushSubmissionToCloud(attempt) {
+  const url = normalizeBaseUrl(state.syncUrl);
+  const payload = sanitizeSubmissionPayload(attempt);
+
+  if (scoreChannel) {
+    try {
+      scoreChannel.postMessage({ type: "submission", payload });
+    } catch {
+      // Ignore broadcast errors
+    }
+  }
+
+  if (!url || !navigator.onLine) return false;
+
+  try {
+    if (isFirebaseRtdbUrl(url)) {
+      const res = await fetch(
+        `${url}/uas_ix_submissions/${encodeURIComponent(payload.id)}.json`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        }
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    } else {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    }
+
+    state.attempts = state.attempts.map((a) =>
+      a.id === attempt.id ? { ...a, cloudSynced: true } : a
+    );
+    persistLocalAttempts();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function retryPendingCloudUploads() {
+  if (!state.syncUrl || !navigator.onLine) return;
+  const pending = state.attempts.filter((a) => !a.cloudSynced);
+  for (const att of pending) {
+    await pushSubmissionToCloud(att);
+  }
+}
+
+function parseRemoteMapOrArray(raw) {
+  if (!raw) return [];
+  const items = Array.isArray(raw)
+    ? raw
+    : Array.isArray(raw.submissions)
+      ? raw.submissions
+      : typeof raw === "object"
+        ? Object.entries(raw).map(([k, v]) => ({ id: k, ...(v || {}) }))
+        : [];
+  return items
+    .filter((item) => item && item.studentName)
+    .map((item) => sanitizeSubmissionPayload(item));
+}
+
+async function fetchRemoteSubmissions({ silent = false } = {}) {
+  const url = normalizeBaseUrl(state.syncUrl);
+  if (!url) {
+    state.remoteSubmissions = [];
+    state.teacherLastSyncMs = Date.now();
+    state.teacherSyncError = null;
+    updateTeacherLiveRegion();
+    return;
+  }
+
+  if (!silent) {
+    state.teacherLoading = true;
+    updateTeacherLiveRegion();
+  }
+
+  try {
+    const endpoint = isFirebaseRtdbUrl(url) ? `${url}/uas_ix_submissions.json` : url;
+    const res = await fetch(endpoint, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    state.remoteSubmissions = parseRemoteMapOrArray(data);
+    state.teacherLastSyncMs = Date.now();
+    state.teacherSyncError = null;
+  } catch (err) {
+    state.teacherSyncError = "Gagal mengambil data cloud. Cek URL sync atau koneksi internet.";
+  } finally {
+    state.teacherLoading = false;
+    updateTeacherLiveRegion();
+  }
+}
+
+function stopTeacherRealtime() {
+  if (teacherEventSource) {
+    teacherEventSource.close();
+    teacherEventSource = null;
+  }
+  if (teacherPollHandle) {
+    clearInterval(teacherPollHandle);
+    teacherPollHandle = null;
+  }
+}
+
+function startTeacherRealtime() {
+  stopTeacherRealtime();
+  const url = normalizeBaseUrl(state.syncUrl);
+  if (!url) {
+    state.teacherLastSyncMs = Date.now();
+    return;
+  }
+
+  fetchRemoteSubmissions();
+
+  if (isFirebaseRtdbUrl(url) && typeof EventSource !== "undefined") {
+    try {
+      const es = new EventSource(`${url}/uas_ix_submissions.json`);
+      let currentMap = {};
+
+      es.addEventListener("put", (evt) => {
+        try {
+          const parsed = JSON.parse(evt.data);
+          if (parsed.path === "/") {
+            currentMap = parsed.data && typeof parsed.data === "object" ? parsed.data : {};
+          } else {
+            const key = parsed.path.replace(/^\/+/, "");
+            if (parsed.data === null) delete currentMap[key];
+            else currentMap[key] = parsed.data;
+          }
+          state.remoteSubmissions = parseRemoteMapOrArray(currentMap);
+          state.teacherLastSyncMs = Date.now();
+          state.teacherSyncError = null;
+          updateTeacherLiveRegion();
+        } catch {
+          // Ignore malformed SSE chunk
+        }
+      });
+
+      es.addEventListener("patch", (evt) => {
+        try {
+          const parsed = JSON.parse(evt.data);
+          if (parsed.data && typeof parsed.data === "object") {
+            currentMap = { ...currentMap, ...parsed.data };
+            state.remoteSubmissions = parseRemoteMapOrArray(currentMap);
+            state.teacherLastSyncMs = Date.now();
+            state.teacherSyncError = null;
+            updateTeacherLiveRegion();
+          }
+        } catch {
+          // Ignore malformed patch
+        }
+      });
+
+      es.onerror = () => {
+        if (!teacherPollHandle) {
+          teacherPollHandle = setInterval(() => {
+            if (state.modal === "teacher") fetchRemoteSubmissions({ silent: true });
+          }, 4000);
+        }
+      };
+
+      teacherEventSource = es;
+    } catch {
+      teacherPollHandle = setInterval(() => {
+        if (state.modal === "teacher") fetchRemoteSubmissions({ silent: true });
+      }, 4000);
+    }
+  } else {
+    teacherPollHandle = setInterval(() => {
+      if (state.modal === "teacher") fetchRemoteSubmissions({ silent: true });
+    }, 4000);
+  }
+}
+
+function openTeacherPortal() {
+  state.modal = "teacher";
+  render();
+  retryPendingCloudUploads();
+  startTeacherRealtime();
+}
+
+function closeModal() {
+  if (state.modal === "teacher") {
+    stopTeacherRealtime();
+  }
+  state.modal = null;
+  render();
 }
 
 function startTimer() {
@@ -290,21 +567,27 @@ function goToQuestion(num) {
 function submitExam() {
   stopTimer();
   const answers = sanitizeAnswers(state.progress.answers);
+  const answeredCount = countAnswered(answers);
+  const unansweredCount = Math.max(0, TOTAL_QUESTIONS - answeredCount);
   const correctCount = calculateCorrectCount(answers);
+  const wrongCount = Math.max(0, TOTAL_QUESTIONS - correctCount - unansweredCount);
   const score = correctCount * 2;
   const durationSeconds = Math.max(0, TOTAL_SECONDS - state.progress.remainingSeconds);
   const safeName = (state.progress.studentName || "").trim() || "Siswa Kelas IX";
   const safeNumber = (state.progress.studentNumber || "").trim();
 
   const attempt = {
-    id: `att_${Date.now()}`,
+    id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     studentName: safeName.slice(0, 80),
     studentNumber: safeNumber.slice(0, 30),
     answers,
     correctCount,
+    wrongCount,
+    unansweredCount,
     score,
     durationSeconds,
-    completedAtMs: Date.now()
+    completedAtMs: Date.now(),
+    cloudSynced: false
   };
 
   state.progress.status = "completed";
@@ -320,6 +603,7 @@ function submitExam() {
 
   render();
   window.scrollTo({ top: 0, behavior: "smooth" });
+  pushSubmissionToCloud(attempt);
 }
 
 function renderCacheBadge() {
@@ -360,7 +644,7 @@ function renderCover() {
           <span class="pastel-chip sky">📝 50 Pilihan Ganda</span>
           <span class="pastel-chip amber">⏱️ 90 Menit</span>
           <span class="pastel-chip mint">🎯 2 Poin / Soal</span>
-          <span class="pastel-chip coral">💾 Auto Simpan</span>
+          <button type="button" class="pastel-chip coral pastel-chip-btn" id="btn-teacher-portal">💾 Simpan Otomatis</button>
         </div>
       </section>
 
@@ -806,7 +1090,265 @@ function renderModal() {
     `;
   }
 
+  if (state.modal === "teacher") {
+    return `
+      <div class="backdrop" id="modal-backdrop">
+        <div class="sheet teacher-sheet" role="dialog" aria-modal="true" aria-label="Panel Nilai Realtime Guru">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div style="min-width:0;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3 class="card-title" style="margin:0;">Live Nilai Siswa (Guru)</h3>
+                <span class="live-pill ${state.syncUrl ? "" : "local"}">
+                  <span class="live-dot"></span>
+                  ${state.syncUrl ? "LIVE CLOUD" : "LOKAL"}
+                </span>
+              </div>
+              <div id="teacher-sync-meta" style="font-size:11.5px;color:var(--ink-muted);margin-top:2px;">
+                ${formatTeacherSyncStatus()}
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button class="icon-btn" id="btn-teacher-refresh" title="Refresh Nilai" aria-label="Refresh">↻</button>
+              <button class="icon-btn" id="btn-close-modal" title="Tutup" aria-label="Tutup">✕</button>
+            </div>
+          </div>
+
+          <div class="sync-panel-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;" id="btn-toggle-sync-setup">
+              <span style="font-size:13px;font-weight:700;color:var(--sky);">
+                ${state.syncUrl ? "☁️ Sync Lintas HP Aktif (Kelola)" : "☁️ Hubungkan Sync Lintas HP (Gratis & Realtime)"}
+              </span>
+              <span style="font-size:12px;font-weight:700;color:var(--ink-muted);">${state.teacherShowSetup ? "Tutup" : "Atur"}</span>
+            </div>
+            ${
+              state.teacherShowSetup
+                ? `
+                <p style="margin:0;font-size:12px;line-height:1.45;color:var(--ink-muted);">
+                  Tempel URL <strong>Firebase Realtime DB</strong> (<code>.firebaseio.com</code>) atau <strong>Google Apps Script Web App</strong> agar saat murid (misal absen 15) klik selesai, nilainya langsung muncul di sini secara realtime tanpa login Google.
+                </p>
+                <div style="display:flex;gap:8px;">
+                  <input class="input" id="input-sync-url" type="url" placeholder="https://...firebaseio.com atau https://script.google.com/..." value="${escapeHtml(state.syncUrl)}" style="height:42px;font-size:13px;" />
+                  <button class="btn btn-primary" id="btn-save-sync-url" style="width:auto;min-height:42px;padding:0 14px;font-size:13px;flex-shrink:0;">Simpan</button>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  ${
+                    state.syncUrl
+                      ? `<button class="btn btn-mint" id="btn-copy-student-link" style="width:auto;min-height:38px;padding:6px 12px;font-size:12px;">🔗 Salin Link Ujian Siswa</button>`
+                      : ""
+                  }
+                  <button class="btn btn-outline" id="btn-toggle-apps-script" style="width:auto;min-height:38px;padding:6px 12px;font-size:12px;">
+                    ${state.teacherShowScript ? "Tutup Kode Sheets" : "📄 Kode Google Sheets"}
+                  </button>
+                  <button class="btn btn-outline" id="btn-export-csv" style="width:auto;min-height:38px;padding:6px 12px;font-size:12px;">📥 Export CSV</button>
+                </div>
+                ${
+                  state.teacherShowScript
+                    ? `
+                    <div>
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                        <span style="font-size:11.5px;font-weight:700;color:var(--ink-muted);">Tempel di Google Sheets → Ekstensi → Apps Script → Deploy Web App (Anyone):</span>
+                        <button class="filter-chip active" id="btn-copy-script" style="padding:4px 10px;">Salin Kode</button>
+                      </div>
+                      <pre class="code-snippet-box">${escapeHtml(APPS_SCRIPT_TEMPLATE)}</pre>
+                    </div>
+                  `
+                    : ""
+                }
+              `
+                : `
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  ${
+                    state.syncUrl
+                      ? `<button class="btn btn-mint" id="btn-copy-student-link" style="width:auto;min-height:36px;padding:5px 12px;font-size:12px;">🔗 Salin Link Ujian Siswa</button>`
+                      : ""
+                  }
+                  <button class="btn btn-outline" id="btn-export-csv" style="width:auto;min-height:36px;padding:5px 12px;font-size:12px;">📥 Export CSV</button>
+                </div>
+              `
+            }
+          </div>
+
+          <input class="input" id="input-teacher-search" type="search" placeholder="Cari nama atau no. absen (mis. 15)..." value="${escapeHtml(state.teacherSearch)}" style="height:42px;font-size:13.5px;flex-shrink:0;" />
+
+          <div class="filter-row" style="flex-shrink:0;">
+            <button class="filter-chip ${state.teacherSort === "newest" ? "active" : ""}" data-tsort="newest">Terbaru</button>
+            <button class="filter-chip ${state.teacherSort === "arrival" ? "active" : ""}" data-tsort="arrival">Urutan Submit (#1)</button>
+            <button class="filter-chip ${state.teacherSort === "absen" ? "active" : ""}" data-tsort="absen">No. Absen</button>
+            <button class="filter-chip ${state.teacherSort === "score" ? "active" : ""}" data-tsort="score">Nilai Tertinggi</button>
+          </div>
+
+          <div class="teacher-scroll" id="teacher-live-body">
+            ${renderTeacherLiveBody()}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   return "";
+}
+
+function getMergedTeacherSubmissions() {
+  const byId = new Map();
+  for (const localAtt of state.attempts) {
+    const clean = sanitizeSubmissionPayload(localAtt);
+    byId.set(clean.id, clean);
+  }
+  for (const remoteAtt of state.remoteSubmissions) {
+    const clean = sanitizeSubmissionPayload(remoteAtt);
+    byId.set(clean.id, clean);
+  }
+
+  // Arrival rank strictly based on earliest submission timestamp
+  const chronological = [...byId.values()].sort(
+    (a, b) => (a.completedAtMs || 0) - (b.completedAtMs || 0)
+  );
+  return chronological.map((item, idx) => ({
+    ...item,
+    arrivalRank: idx + 1
+  }));
+}
+
+function extractLeadingNumber(str) {
+  const m = String(str || "").match(/\d+/);
+  return m ? Number(m[0]) : 999999;
+}
+
+function formatTeacherSyncStatus() {
+  const timeStr = state.teacherLastSyncMs
+    ? new Date(state.teacherLastSyncMs).toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      })
+    : "--:--:--";
+  if (state.teacherLoading) return "Menyinkronkan data nilai...";
+  if (state.teacherSyncError) return state.teacherSyncError;
+  if (!state.syncUrl) {
+    return `Menampilkan cache perangkat ini • Update ${timeStr} • Klik "Atur" untuk sync semua HP murid`;
+  }
+  return `Presisi Realtime aktif • Update terakhir ${timeStr}`;
+}
+
+function renderTeacherLiveBody() {
+  const all = getMergedTeacherSubmissions();
+  const count = all.length;
+  const avg = count ? Math.round(all.reduce((s, a) => s + a.score, 0) / count) : 0;
+  const maxScore = count ? Math.max(...all.map((a) => a.score)) : 0;
+  const firstSubmitter = count ? all[0] : null;
+  const firstLabel = firstSubmitter
+    ? firstSubmitter.studentNumber
+      ? firstSubmitter.studentNumber.split("/")[0].trim()
+      : firstSubmitter.studentName.split(/\s+/)[0]
+    : "—";
+
+  const query = state.teacherSearch.trim().toLowerCase();
+  let filtered = all.filter((item) => {
+    if (!query) return true;
+    return (
+      item.studentName.toLowerCase().includes(query) ||
+      item.studentNumber.toLowerCase().includes(query)
+    );
+  });
+
+  if (state.teacherSort === "newest") {
+    filtered = [...filtered].sort((a, b) => b.completedAtMs - a.completedAtMs);
+  } else if (state.teacherSort === "arrival") {
+    filtered = [...filtered].sort((a, b) => a.arrivalRank - b.arrivalRank);
+  } else if (state.teacherSort === "absen") {
+    filtered = [...filtered].sort(
+      (a, b) => extractLeadingNumber(a.studentNumber) - extractLeadingNumber(b.studentNumber)
+    );
+  } else if (state.teacherSort === "score") {
+    filtered = [...filtered].sort(
+      (a, b) => b.score - a.score || a.arrivalRank - b.arrivalRank
+    );
+  }
+
+  return `
+    <div class="teacher-stats-grid">
+      <div class="stat-box s1"><div class="stat-val">${count}</div><div class="stat-lbl">Masuk</div></div>
+      <div class="stat-box s4"><div class="stat-val">${avg}</div><div class="stat-lbl">Rata-rata</div></div>
+      <div class="stat-box s3"><div class="stat-val">${maxScore}</div><div class="stat-lbl">Tertinggi</div></div>
+      <div class="stat-box s2"><div class="stat-val" style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(firstLabel)}</div><div class="stat-lbl">#1 Tercepat</div></div>
+    </div>
+
+    ${
+      filtered.length === 0
+        ? `<div style="text-align:center;padding:24px 12px;color:var(--ink-muted);font-size:13.5px;">
+            ${count === 0 ? "Belum ada murid yang submit ujian. Saat murid pertama selesai (misalnya absen 15), namanya akan langsung muncul di sini dengan badge #1." : "Tidak ada murid yang cocok dengan pencarian."}
+           </div>`
+        : filtered
+            .map((item) => {
+              const pass = item.score >= 70;
+              const timeExact = new Date(item.completedAtMs).toLocaleTimeString("id-ID", {
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit"
+              });
+              return `
+                <div class="teacher-row">
+                  <span class="rank-badge ${item.arrivalRank === 1 ? "first" : ""}" title="Urutan submit ke-${item.arrivalRank}">#${item.arrivalRank}</span>
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                      ${escapeHtml(item.studentName)}
+                      ${item.studentNumber ? `<span style="color:var(--sky);font-size:12.5px;"> (${escapeHtml(item.studentNumber)})</span>` : ""}
+                    </div>
+                    <div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">
+                      🕒 ${escapeHtml(timeExact)} • ${item.correctCount} B / ${item.wrongCount} S / ${item.unansweredCount} K • ${formatDurationId(item.durationSeconds)}
+                    </div>
+                  </div>
+                  <span class="score-pill ${pass ? "pass" : "warn"}" style="width:46px;height:46px;font-size:17px;">${item.score}</span>
+                </div>
+              `;
+            })
+            .join("")
+    }
+  `;
+}
+
+function updateTeacherLiveRegion() {
+  if (state.modal !== "teacher") return;
+  const bodyEl = document.getElementById("teacher-live-body");
+  const metaEl = document.getElementById("teacher-sync-meta");
+  if (bodyEl) bodyEl.innerHTML = renderTeacherLiveBody();
+  if (metaEl) metaEl.textContent = formatTeacherSyncStatus();
+}
+
+function exportTeacherCsv() {
+  const rows = getMergedTeacherSubmissions();
+  if (rows.length === 0) {
+    showToast("Belum ada data nilai untuk diexport.");
+    return;
+  }
+  const header = ["Urutan", "Waktu Submit", "Nama Siswa", "No Absen / Kelas", "Nilai", "Benar", "Salah", "Kosong", "Durasi"];
+  const lines = [
+    header.join(","),
+    ...rows.map((r) => {
+      const dt = new Date(r.completedAtMs).toLocaleString("id-ID");
+      return [
+        r.arrivalRank,
+        `"${dt.replaceAll('"', '""')}"`,
+        `"${r.studentName.replaceAll('"', '""')}"`,
+        `"${r.studentNumber.replaceAll('"', '""')}"`,
+        r.score,
+        r.correctCount,
+        r.wrongCount,
+        r.unansweredCount,
+        `"${formatDurationId(r.durationSeconds)}"`
+      ].join(",");
+    })
+  ];
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `rekap-uas-inggris-ix-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast("File CSV rekap nilai berhasil diunduh.");
 }
 
 function render() {
@@ -846,6 +1388,8 @@ function bindEvents() {
     state.modal = "reset";
     render();
   });
+
+  document.getElementById("btn-teacher-portal")?.addEventListener("click", openTeacherPortal);
 
   document.getElementById("btn-toggle-instructions")?.addEventListener("click", () => {
     state.showInstructions = !state.showInstructions;
@@ -939,15 +1483,11 @@ function bindEvents() {
   // Modal events
   document.getElementById("modal-backdrop")?.addEventListener("click", (e) => {
     if (e.target.id === "modal-backdrop") {
-      state.modal = null;
-      render();
+      closeModal();
     }
   });
 
-  document.getElementById("btn-close-modal")?.addEventListener("click", () => {
-    state.modal = null;
-    render();
-  });
+  document.getElementById("btn-close-modal")?.addEventListener("click", closeModal);
 
   document.getElementById("btn-sheet-submit")?.addEventListener("click", () => {
     state.modal = "submit";
@@ -978,6 +1518,82 @@ function bindEvents() {
   document.getElementById("btn-confirm-submit")?.addEventListener("click", submitExam);
   document.getElementById("btn-confirm-reset")?.addEventListener("click", startFreshExam);
 
+  // Teacher modal events
+  document.getElementById("btn-teacher-refresh")?.addEventListener("click", () => {
+    retryPendingCloudUploads();
+    fetchRemoteSubmissions();
+  });
+
+  document.getElementById("btn-toggle-sync-setup")?.addEventListener("click", () => {
+    state.teacherShowSetup = !state.teacherShowSetup;
+    render();
+  });
+
+  document.getElementById("btn-toggle-apps-script")?.addEventListener("click", () => {
+    state.teacherShowScript = !state.teacherShowScript;
+    render();
+  });
+
+  document.getElementById("btn-save-sync-url")?.addEventListener("click", () => {
+    const val = (document.getElementById("input-sync-url")?.value || "").trim();
+    if (val && !/^https?:\/\//i.test(val)) {
+      showToast("URL harus diawali https://");
+      return;
+    }
+    state.syncUrl = val;
+    try {
+      if (val) localStorage.setItem(STORAGE_KEYS.SYNC_URL, val);
+      else localStorage.removeItem(STORAGE_KEYS.SYNC_URL);
+    } catch {
+      // Ignore storage errors
+    }
+    state.teacherSyncError = null;
+    state.remoteSubmissions = [];
+    render();
+    if (val) {
+      retryPendingCloudUploads();
+      startTeacherRealtime();
+      showToast("Sync realtime terhubung!");
+    } else {
+      stopTeacherRealtime();
+      showToast("Sync cloud dinonaktifkan (mode lokal).");
+    }
+  });
+
+  document.getElementById("btn-copy-student-link")?.addEventListener("click", async () => {
+    if (!state.syncUrl) return;
+    const shareUrl = `${window.location.origin}${window.location.pathname}?sync=${encodeURIComponent(state.syncUrl)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast("Link ujian siswa (sync aktif) disalin! Bagikan link ini ke kelas.");
+    } catch {
+      showToast(shareUrl);
+    }
+  });
+
+  document.getElementById("btn-copy-script")?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(APPS_SCRIPT_TEMPLATE);
+      showToast("Kode Google Apps Script berhasil disalin.");
+    } catch {
+      showToast("Gagal menyalin otomatis, blok & salin manual kode di atas.");
+    }
+  });
+
+  document.getElementById("btn-export-csv")?.addEventListener("click", exportTeacherCsv);
+
+  document.getElementById("input-teacher-search")?.addEventListener("input", (e) => {
+    state.teacherSearch = e.target.value;
+    updateTeacherLiveRegion();
+  });
+
+  document.querySelectorAll("[data-tsort]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.teacherSort = btn.getAttribute("data-tsort");
+      render();
+    });
+  });
+
   document.getElementById("range-text-scale")?.addEventListener("input", (e) => {
     state.prefs.textScale = Number(e.target.value) || 1;
     persistPrefs();
@@ -996,8 +1612,34 @@ function bindEvents() {
   });
 }
 
+if (scoreChannel) {
+  scoreChannel.onmessage = (evt) => {
+    if (evt?.data?.type === "submission") {
+      state.attempts = loadJson(STORAGE_KEYS.ATTEMPTS, state.attempts);
+      state.teacherLastSyncMs = Date.now();
+      if (state.modal === "teacher") {
+        updateTeacherLiveRegion();
+      }
+    }
+  };
+}
+
+window.addEventListener("storage", (evt) => {
+  if (evt.key === STORAGE_KEYS.ATTEMPTS) {
+    state.attempts = loadJson(STORAGE_KEYS.ATTEMPTS, []);
+    state.teacherLastSyncMs = Date.now();
+    if (state.modal === "teacher") {
+      updateTeacherLiveRegion();
+    }
+  }
+});
+
 window.addEventListener("online", () => {
   state.isOnline = true;
+  retryPendingCloudUploads();
+  if (state.modal === "teacher") {
+    startTeacherRealtime();
+  }
   render();
 });
 

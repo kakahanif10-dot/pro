@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ExamPreferences
 import com.example.data.ExamQuestionBank
+import com.example.data.LiveScoreSyncClient
+import com.example.data.LiveSubmissionItem
 import com.example.data.LocalPreferencesRepository
 import com.example.data.NetworkMonitor
 import com.example.model.CloudSyncState
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -48,6 +51,13 @@ data class ActiveExamState(
             return if (idx >= 0) idx + 1 else null
         }
 }
+
+data class TeacherPortalUiState(
+    val submissions: List<LiveSubmissionItem> = emptyList(),
+    val isLoading: Boolean = false,
+    val syncError: String? = null,
+    val lastSyncMs: Long = 0L
+)
 
 class ExamViewModel(
     private val localStore: LocalPreferencesRepository,
@@ -90,7 +100,44 @@ class ExamViewModel(
             initialValue = CloudSyncState.OFFLINE_SAVED
         )
 
+    private val _remoteSubmissions = MutableStateFlow<List<LiveSubmissionItem>>(emptyList())
+    private val _teacherLoading = MutableStateFlow(false)
+    private val _teacherSyncError = MutableStateFlow<String?>(null)
+    private val _teacherLastSyncMs = MutableStateFlow(0L)
+
+    val teacherPortalState: StateFlow<TeacherPortalUiState> = combine(
+        localStore.cachedAttempts,
+        _remoteSubmissions,
+        _teacherLoading,
+        _teacherSyncError,
+        _teacherLastSyncMs
+    ) { localAttempts, remoteItems, loading, syncErr, lastSync ->
+        val merged = LinkedHashMap<String, LiveSubmissionItem>()
+        localAttempts.forEach { att ->
+            val item = LiveScoreSyncClient.fromAttempt(att)
+            merged[item.id] = item
+        }
+        remoteItems.forEach { item ->
+            merged[item.id] = item
+        }
+        val ranked = merged.values
+            .sortedBy { it.completedAtMs }
+            .mapIndexed { idx, item -> item.copy(arrivalRank = idx + 1) }
+
+        TeacherPortalUiState(
+            submissions = ranked,
+            isLoading = loading,
+            syncError = syncErr,
+            lastSyncMs = lastSync
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+        initialValue = TeacherPortalUiState()
+    )
+
     private var timerJob: Job? = null
+    private var teacherPollJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -265,6 +312,10 @@ class ExamViewModel(
                 status = ExamProgress.STATUS_COMPLETED
             )
             localStore.saveAttempt(attempt)
+            val syncUrl = preferences.value.syncUrl
+            if (syncUrl.isNotBlank() && isOnline.value) {
+                LiveScoreSyncClient.pushSubmission(syncUrl, attempt)
+            }
         }
     }
 
@@ -289,6 +340,59 @@ class ExamViewModel(
     fun setDarkTheme(enabled: Boolean) {
         viewModelScope.launch {
             localStore.setDarkTheme(enabled)
+        }
+    }
+
+    fun saveSyncUrl(url: String) {
+        viewModelScope.launch {
+            localStore.setSyncUrl(url)
+            _teacherSyncError.value = null
+            _remoteSubmissions.value = emptyList()
+            if (url.isNotBlank()) {
+                refreshTeacherScores(silent = false)
+            } else {
+                _teacherLastSyncMs.value = System.currentTimeMillis()
+            }
+        }
+    }
+
+    fun startTeacherPolling() {
+        teacherPollJob?.cancel()
+        teacherPollJob = viewModelScope.launch {
+            _teacherLastSyncMs.value = System.currentTimeMillis()
+            while (true) {
+                val url = preferences.value.syncUrl
+                if (url.isNotBlank()) {
+                    refreshTeacherScores(silent = _teacherLastSyncMs.value > 0L)
+                }
+                delay(4000L)
+            }
+        }
+    }
+
+    fun stopTeacherPolling() {
+        teacherPollJob?.cancel()
+        teacherPollJob = null
+    }
+
+    fun refreshTeacherScores(silent: Boolean = false) {
+        val url = preferences.value.syncUrl
+        if (url.isBlank()) {
+            _teacherLastSyncMs.value = System.currentTimeMillis()
+            _teacherSyncError.value = null
+            return
+        }
+        viewModelScope.launch {
+            if (!silent) _teacherLoading.value = true
+            val result = LiveScoreSyncClient.fetchSubmissions(url)
+            result.onSuccess { items ->
+                _remoteSubmissions.value = items
+                _teacherSyncError.value = null
+                _teacherLastSyncMs.value = System.currentTimeMillis()
+            }.onFailure {
+                _teacherSyncError.value = "Gagal mengambil data cloud. Cek URL atau koneksi."
+            }
+            _teacherLoading.value = false
         }
     }
 
@@ -339,6 +443,7 @@ class ExamViewModel(
 
     override fun onCleared() {
         stopTimer()
+        stopTeacherPolling()
         super.onCleared()
     }
 

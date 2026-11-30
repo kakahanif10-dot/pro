@@ -1006,3 +1006,128 @@ input {
   max-width: calc(100vw - 32px);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.24);
 }
+
+/* Hidden Teacher Trigger (looks identical to coral info chip) */
+.pastel-chip-btn {
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.pastel-chip-btn:active {
+  transform: scale(0.95);
+}
+
+/* Teacher Realtime Scoreboard Modal */
+.sheet.teacher-sheet {
+  max-height: 90dvh;
+  gap: 10px;
+}
+
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--mint-soft);
+  color: var(--on-mint);
+}
+
+.live-pill.local {
+  background: var(--sky-soft);
+  color: var(--sky);
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--mint);
+  animation: pulseDot 1.4s infinite;
+}
+
+.live-pill.local .live-dot {
+  background: var(--sky);
+}
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+.teacher-scroll {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 2px;
+}
+
+.teacher-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  text-align: center;
+}
+
+.teacher-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--outline-soft);
+  background: var(--surface-tint);
+}
+
+.rank-badge {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--indigo-soft);
+  color: var(--indigo);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rank-badge.first {
+  background: var(--amber-soft);
+  color: var(--on-amber);
+}
+
+.sync-panel-box {
+  background: var(--surface-tint);
+  border: 1px solid var(--outline);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.code-snippet-box {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 12px;
+  padding: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-x: auto;
+  white-space: pre;
+  margin: 0;
+}
+

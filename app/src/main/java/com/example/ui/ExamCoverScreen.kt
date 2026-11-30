@@ -107,6 +107,7 @@ fun ExamCoverScreen(
     attemptsState: UiState<List<ExamAttempt>>,
     syncState: CloudSyncState,
     preferences: ExamPreferences,
+    teacherPortalState: TeacherPortalUiState,
     onUpdateName: (String) -> Unit,
     onUpdateNumber: (String) -> Unit,
     onStartOrResume: () -> Unit,
@@ -115,12 +116,17 @@ fun ExamCoverScreen(
     onDeleteAttempt: (String) -> Unit,
     onSetTextScale: (Float) -> Unit,
     onSetShowTimer: (Boolean) -> Unit,
-    onSetDarkTheme: (Boolean) -> Unit
+    onSetDarkTheme: (Boolean) -> Unit,
+    onOpenTeacherPortal: () -> Unit,
+    onCloseTeacherPortal: () -> Unit,
+    onRefreshTeacherScores: () -> Unit,
+    onSaveSyncUrl: (String) -> Unit
 ) {
     var showInstructions by remember { mutableStateOf(true) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showResetConfirmDialog by remember { mutableStateOf(false) }
     var showNameError by remember { mutableStateOf(false) }
+    var showTeacherSheet by remember { mutableStateOf(false) }
     var attemptPendingDelete by remember { mutableStateOf<ExamAttempt?>(null) }
 
     val hasInProgressDraft = activeExam.status == ExamProgress.STATUS_IN_PROGRESS &&
@@ -276,7 +282,11 @@ fun ExamCoverScreen(
                                         icon = Icons.Rounded.BookmarkAdded,
                                         label = "Simpan Otomatis",
                                         containerColor = CoralContainer,
-                                        contentColor = OnCoralContainer
+                                        contentColor = OnCoralContainer,
+                                        onClick = {
+                                            showTeacherSheet = true
+                                            onOpenTeacherPortal()
+                                        }
                                     )
                                 }
                             }
@@ -737,6 +747,21 @@ fun ExamCoverScreen(
             }
         )
     }
+    if (showTeacherSheet) {
+        TeacherScoreboardSheet(
+            submissions = teacherPortalState.submissions,
+            syncUrl = preferences.syncUrl,
+            isLoading = teacherPortalState.isLoading,
+            syncError = teacherPortalState.syncError,
+            lastSyncMs = teacherPortalState.lastSyncMs,
+            onSaveSyncUrl = onSaveSyncUrl,
+            onRefresh = onRefreshTeacherScores,
+            onDismiss = {
+                showTeacherSheet = false
+                onCloseTeacherPortal()
+            }
+        )
+    }
 }
 
 @Composable
@@ -744,11 +769,13 @@ private fun PastelInfoChip(
     icon: ImageVector,
     label: String,
     containerColor: Color,
-    contentColor: Color
+    contentColor: Color,
+    onClick: (() -> Unit)? = null
 ) {
     Surface(
         shape = CircleShape,
-        color = containerColor
+        color = containerColor,
+        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

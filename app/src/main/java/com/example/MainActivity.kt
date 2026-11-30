@@ -77,6 +77,7 @@ fun StudentExamApp() {
     val attemptsState by viewModel.attemptsState.collectAsStateWithLifecycle()
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
+    val teacherPortalState by viewModel.teacherPortalState.collectAsStateWithLifecycle()
     val actionMessage by viewModel.actionMessage.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -110,6 +111,7 @@ fun StudentExamApp() {
                             attemptsState = attemptsState,
                             syncState = syncState,
                             preferences = preferences,
+                            teacherPortalState = teacherPortalState,
                             onUpdateName = viewModel::updateStudentName,
                             onUpdateNumber = viewModel::updateStudentNumber,
                             onStartOrResume = viewModel::startOrResumeExam,
@@ -118,7 +120,11 @@ fun StudentExamApp() {
                             onDeleteAttempt = viewModel::deleteAttempt,
                             onSetTextScale = viewModel::setTextScale,
                             onSetShowTimer = viewModel::setShowTimer,
-                            onSetDarkTheme = viewModel::setDarkTheme
+                            onSetDarkTheme = viewModel::setDarkTheme,
+                            onOpenTeacherPortal = viewModel::startTeacherPolling,
+                            onCloseTeacherPortal = viewModel::stopTeacherPolling,
+                            onRefreshTeacherScores = { viewModel.refreshTeacherScores(silent = false) },
+                            onSaveSyncUrl = viewModel::saveSyncUrl
                         )
                     }
 

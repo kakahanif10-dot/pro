@@ -22,7 +22,8 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 data class ExamPreferences(
     val textScale: Float = 1.0f,
     val showTimer: Boolean = true,
-    val darkTheme: Boolean = false
+    val darkTheme: Boolean = false,
+    val syncUrl: String = ""
 )
 
 class LocalPreferencesRepository(context: Context) {
@@ -34,13 +35,15 @@ class LocalPreferencesRepository(context: Context) {
         val DARK_THEME = booleanPreferencesKey("dark_theme")
         val PROGRESS_JSON = stringPreferencesKey("student_progress_ix_json")
         val ATTEMPTS_JSON = stringPreferencesKey("student_attempts_ix_json")
+        val SYNC_URL = stringPreferencesKey("teacher_sync_url")
     }
 
     val preferences: Flow<ExamPreferences> = appContext.settingsDataStore.data.map { prefs ->
         ExamPreferences(
             textScale = (prefs[Keys.TEXT_SCALE] ?: 1.0f).coerceIn(0.9f, 1.3f),
             showTimer = prefs[Keys.SHOW_TIMER] ?: true,
-            darkTheme = prefs[Keys.DARK_THEME] ?: false
+            darkTheme = prefs[Keys.DARK_THEME] ?: false,
+            syncUrl = prefs[Keys.SYNC_URL].orEmpty().trim()
         )
     }
 
@@ -67,6 +70,12 @@ class LocalPreferencesRepository(context: Context) {
     suspend fun setDarkTheme(enabled: Boolean) {
         appContext.settingsDataStore.edit { prefs ->
             prefs[Keys.DARK_THEME] = enabled
+        }
+    }
+
+    suspend fun setSyncUrl(url: String) {
+        appContext.settingsDataStore.edit { prefs ->
+            prefs[Keys.SYNC_URL] = url.trim().take(400)
         }
     }
 
