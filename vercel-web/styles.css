@@ -1360,3 +1360,135 @@ input {
   line-height: 1.4;
   font-weight: 600;
 }
+
+/* Separated Essay Proof Card & Upload/Attendance Guide */
+.essay-proof-card {
+  position: relative;
+  background: var(--surface);
+  border: 1.5px solid rgba(99, 102, 241, 0.3);
+  border-radius: 22px;
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.essay-score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--indigo-soft);
+  color: var(--indigo);
+  font-size: 12px;
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+
+.essay-proof-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.essay-proof-item {
+  border-radius: 14px;
+  border: 1px solid var(--outline-soft);
+  background: var(--surface-tint);
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.essay-proof-q {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.essay-proof-a {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--outline-soft);
+  border-radius: 10px;
+  padding: 8px 10px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.essay-proof-a.empty {
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.essay-proof-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+@media (max-width: 420px) {
+  .essay-proof-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+.upload-guide-box {
+  margin-top: 14px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(16, 185, 129, 0.35);
+  background: var(--mint-soft);
+  color: var(--on-mint);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.upload-guide-box.downloaded {
+  border-color: var(--mint);
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.18);
+}
+
+.upload-guide-title {
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 800;
+  margin: 0;
+}
+
+.upload-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.upload-step-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--on-mint);
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.sheet.essay-fs-sheet {
+  max-height: 92dvh;
+  gap: 10px;
+}
+

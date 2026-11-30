@@ -1,9 +1,10 @@
-const CACHE_NAME = "uas-inggris-v5";
+const CACHE_NAME = "uas-inggris-v7";
 const CORE_ASSETS = [
   "/",
   "/index.html",
   "/styles.css",
   "/questions.js",
+  "/essay-pdf.js",
   "/sync-config.js",
   "/app.js",
   "/manifest.webmanifest",

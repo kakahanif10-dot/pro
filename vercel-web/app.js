@@ -1,4 +1,5 @@
 import { DEFAULT_EXAM_ID, EXAM_PACKS, getExamPack } from "./questions.js";
+import { buildEssayPdfBytes, buildEssayPdfFilename } from "./essay-pdf.js";
 import { DEFAULT_SYNC_URL } from "./sync-config.js";
 
 const STORAGE_KEYS = {
@@ -237,6 +238,7 @@ const state = {
   teacherSelectedId: null,
   teacherDetailFilter: "all", // "all" | "correct" | "wrong" | "empty"
   resultShowAllDetail: false,
+  pdfDownloaded: false,
   teacherLastSyncMs: 0,
   teacherSyncError: null,
   teacherCloudPersistent: null,
@@ -805,6 +807,7 @@ function submitExam() {
 
   state.activeResultAttempt = attempt;
   state.resultShowAllDetail = false;
+  state.pdfDownloaded = false;
   state.modal = null;
   state.screen = "result";
 
@@ -1161,19 +1164,14 @@ function renderResult() {
   const hasEssay = pack.essayCount > 0;
   const pct = pack.maxPgScore > 0 ? Math.round((att.score / pack.maxPgScore) * 100) : 0;
 
-  const predicate = hasEssay
-    ? pct >= 85
-      ? "PG Sangat Baik! (+ Uraian Dinilai Guru)"
-      : pct >= 70
-        ? "PG Bagus! (+ Uraian Dinilai Guru)"
-        : "PG Selesai (+ Uraian Dinilai Guru)"
-    : att.score >= 90
-      ? "Luar Biasa! (Predikat A)"
-      : att.score >= 75
-        ? "Bagus Sekali! (Predikat B)"
-        : att.score >= 60
-          ? "Cukup Baik (Predikat C)"
-          : "Tetap Semangat Latihan!";
+  const predicate =
+    pct >= 90
+      ? "Nilai PG: Luar Biasa! (Predikat A)"
+      : pct >= 75
+        ? "Nilai PG: Bagus Sekali! (Predikat B)"
+        : pct >= 60
+          ? "Nilai PG: Cukup Baik (Predikat C)"
+          : "Nilai PG Selesai • Tetap Semangat!";
 
   const dt = new Date(att.completedAtMs || Date.now()).toLocaleString("id-ID", {
     day: "2-digit",
@@ -1182,6 +1180,8 @@ function renderResult() {
     hour: "2-digit",
     minute: "2-digit"
   });
+
+  const essayQuestions = hasEssay ? pack.questions.filter((q) => q.type === "essay") : [];
 
   return `
     <header class="topbar">
@@ -1199,17 +1199,17 @@ function renderResult() {
     <main class="main-content">
       <section class="score-white-hero">
         <div class="hero-ribbon"></div>
-        <span class="ss-exam-tag">BUKTI HASIL UAS BAHASA INGGRIS • ${escapeHtml(pack.badge)}</span>
+        <span class="ss-exam-tag">SKOR PILIHAN GANDA (OTOMATIS) • ${escapeHtml(pack.badge)}</span>
         <span class="pastel-chip mint">🏆 ${escapeHtml(predicate)}</span>
 
         <div class="score-circle">
           <span class="score-big">${att.score}</span>
-          <span style="font-size:13px;font-weight:700;color:var(--ink-muted);">${hasEssay ? `dari ${pack.maxPgScore} (PG)` : "dari 100"}</span>
+          <span style="font-size:13px;font-weight:700;color:var(--ink-muted);">dari ${pack.maxPgScore} (PG)</span>
         </div>
 
         ${
           hasEssay
-            ? `<div style="margin-bottom:10px;"><span class="pastel-chip indigo">✍️ Uraian dijawab: ${att.essayAnsweredCount}/${pack.essayCount} (Maks ${pack.maxEssayScore} Poin oleh Guru)</span></div>`
+            ? `<div style="margin-bottom:10px;"><span class="pastel-chip indigo">✍️ Nilai PG saja • Uraian (maks ${pack.maxEssayScore}) dinilai guru sendiri</span></div>`
             : ""
         }
 
@@ -1235,17 +1235,102 @@ function renderResult() {
         <div class="stats-grid">
           <div class="stat-box s1"><div class="stat-val">${att.correctCount}</div><div class="stat-lbl">Benar PG</div></div>
           <div class="stat-box s2"><div class="stat-val">${wrongMcq}</div><div class="stat-lbl">Salah PG</div></div>
-          <div class="stat-box s3"><div class="stat-val">${hasEssay ? `${att.essayAnsweredCount}/${pack.essayCount}` : unansweredMcq}</div><div class="stat-lbl">${hasEssay ? "Uraian" : "Kosong"}</div></div>
+          <div class="stat-box s3"><div class="stat-val">${unansweredMcq}</div><div class="stat-lbl">Kosong PG</div></div>
           <div class="stat-box s4"><div class="stat-val">${formatTimer(att.durationSeconds)}</div><div class="stat-lbl">Durasi</div></div>
         </div>
 
-        <p class="ss-hint">📸 Silakan screenshot kartu ini sebagai bukti nilai ke guru.</p>
+        <p class="ss-hint">📸 ${
+          hasEssay
+            ? "Skor di atas hanya Nilai PG. Download PDF (Benar/Salah PG + Uraian) atau screenshot Uraian di bawah."
+            : "Download PDF Bukti Benar/Salah (1–50) di bawah atau screenshot kartu skor ini untuk guru."
+        }</p>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <button class="btn btn-outline" id="btn-result-cover">Beranda</button>
           <button class="btn btn-primary" id="btn-result-retake">Kerjakan Lagi</button>
         </div>
       </section>
+
+      <section class="essay-proof-card" id="essay-screenshot-card">
+        <div class="hero-ribbon"></div>
+        ${
+          hasEssay
+            ? `
+            <span class="essay-score-pill" style="margin-top:4px;">✍️ BUKTI PDF (BENAR/SALAH PG + URAIAN 21–25)</span>
+            <h3 class="card-title" style="margin-bottom:4px;">Lembar Bukti Jawaban Uraian &amp; PDF</h3>
+            <p style="margin:0 0 8px;font-size:12.5px;color:var(--ink-muted);line-height:1.45;">
+              Skor di atas hanya Nilai PG (${att.score}/${pack.maxPgScore}). Rincian Benar/Salah PG (1–${pack.mcqCount}) dan jawaban Uraian (21–25) tersedia di PDF agar guru menilai uraianmu secara langsung.
+            </p>
+
+            <div class="ss-identity-box" style="margin:8px 0;">
+              <div class="ss-row">
+                <span class="ss-label">Nama / Absen</span>
+                <span class="ss-val">${escapeHtml(att.studentName || "Siswa")}${att.studentNumber ? ` (${escapeHtml(att.studentNumber)})` : ""}</span>
+              </div>
+              <div class="ss-row">
+                <span class="ss-label">Paket &amp; Skor PG</span>
+                <span class="ss-val">${escapeHtml(pack.shortLabel)} • PG ${att.score}/${pack.maxPgScore}</span>
+              </div>
+            </div>
+
+            <div class="essay-proof-list">
+              ${essayQuestions
+                .map((q) => {
+                  const essayIdx = q.number - pack.mcqCount - 1;
+                  const essayText = (att.essayAnswers?.[essayIdx] || "").trim();
+                  return `
+                    <div class="essay-proof-item">
+                      <div class="essay-proof-q">${q.number}. ${escapeHtml(q.prompt)}</div>
+                      <div class="essay-proof-a ${essayText ? "" : "empty"}">${escapeHtml(essayText || "(Tidak dijawab / Kosong)")}</div>
+                    </div>
+                  `;
+                })
+                .join("")}
+            </div>
+
+            <div class="essay-proof-actions">
+              <button type="button" class="btn btn-outline" id="btn-essay-fullscreen">📸 Layar Penuh SS</button>
+              <button type="button" class="btn btn-primary" id="btn-download-essay-pdf">📄 Download PDF Hasil</button>
+            </div>
+          `
+            : `
+            <span class="essay-score-pill" style="margin-top:4px;">📄 BUKTI PDF BENAR / SALAH PG (NO. 1–${pack.mcqCount})</span>
+            <h3 class="card-title" style="margin-bottom:4px;">Download PDF Rekap Benar &amp; Salah</h3>
+            <p style="margin:0 0 12px;font-size:12.5px;color:var(--ink-muted);line-height:1.45;">
+              File PDF berisi identitas lengkap, Skor PG (${att.score}/${pack.maxPgScore}), serta rincian status <strong>Benar / Salah / Kosong</strong> untuk soal nomor 1–${pack.mcqCount}.
+            </p>
+            <button type="button" class="btn btn-primary" id="btn-download-essay-pdf">📄 Download PDF (Benar/Salah 1–${pack.mcqCount})</button>
+          `
+        }
+
+        <div class="upload-guide-box ${state.pdfDownloaded ? "downloaded" : ""}">
+          <h4 class="upload-guide-title">
+            ${state.pdfDownloaded ? "✅ PDF Berhasil Diunduh! Lanjutkan Langkah Berikut:" : "📌 Arahan Upload ke Grup Guru & Absen:"}
+          </h4>
+          <div class="upload-step">
+            <span class="upload-step-num">1</span>
+            <span>${
+              hasEssay
+                ? "<strong>Download PDF Hasil</strong> di atas (berisi Benar/Salah PG + Uraian) atau klik <strong>Layar Penuh SS</strong> untuk screenshot jawaban no. 21–25."
+                : "<strong>Download PDF Hasil</strong> di atas (berisi Skor PG + Benar/Salah nomor 1–50) atau screenshot kartu Skor PG."
+            }</span>
+          </div>
+          <div class="upload-step">
+            <span class="upload-step-num">2</span>
+            <span><strong>Upload file PDF</strong> beserta screenshot Skor PG ke <strong>Grup Guru</strong> (WhatsApp/Grup Kelas).</span>
+          </div>
+          <div class="upload-step">
+            <span class="upload-step-num">3</span>
+            <span><strong>Isi absen kehadiran</strong> di grup agar ${
+              hasEssay ? "guru langsung menilai uraian dan merekap nilai akhirmu." : "nilai segera direkap oleh guru."
+            }</span>
+          </div>
+          <button type="button" class="btn btn-mint" id="btn-copy-attendance" style="margin-top:4px;min-height:42px;font-size:13.5px;">
+            📋 Salin Format Absen &amp; Konfirmasi ke Grup
+          </button>
+        </div>
+      </section>
+
 
       <section class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
@@ -1538,6 +1623,49 @@ function renderModal() {
 
           <div class="teacher-scroll" id="teacher-live-body">
             ${renderTeacherLiveBody()}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (state.modal === "essay_fs" && state.activeResultAttempt) {
+    const att = sanitizeSubmissionPayload(state.activeResultAttempt);
+    const aPack = getExamPack(att.examId);
+    const essayQs = aPack.questions.filter((q) => q.type === "essay");
+    return `
+      <div class="backdrop" id="modal-backdrop">
+        <div class="sheet essay-fs-sheet" role="dialog" aria-modal="true" aria-label="Bukti Jawaban Uraian Siap Screenshot">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div style="min-width:0;">
+              <h3 class="card-title" style="margin:0;">Bukti Jawaban Uraian (21–25)</h3>
+              <div style="font-size:11.5px;color:var(--ink-muted);">
+                ${escapeHtml(att.studentName || "Siswa")}${att.studentNumber ? ` (${escapeHtml(att.studentNumber)})` : ""} • ${escapeHtml(aPack.shortLabel)} • PG ${att.score}/${aPack.maxPgScore}
+              </div>
+            </div>
+            <button class="icon-btn" id="btn-close-modal" title="Tutup" aria-label="Tutup">✕</button>
+          </div>
+
+          <div class="teacher-scroll">
+            <div class="essay-proof-list" style="margin-top:0;">
+              ${essayQs
+                .map((q) => {
+                  const essayIdx = q.number - aPack.mcqCount - 1;
+                  const essayText = (att.essayAnswers?.[essayIdx] || "").trim();
+                  return `
+                    <div class="essay-proof-item">
+                      <div class="essay-proof-q">${q.number}. ${escapeHtml(q.prompt)}</div>
+                      <div class="essay-proof-a ${essayText ? "" : "empty"}">${escapeHtml(essayText || "(Tidak dijawab / Kosong)")}</div>
+                    </div>
+                  `;
+                })
+                .join("")}
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;flex-shrink:0;">
+            <button type="button" class="btn btn-outline" id="btn-close-modal-secondary">Tutup</button>
+            <button type="button" class="btn btn-primary" id="btn-download-essay-pdf-modal">📄 Download PDF</button>
           </div>
         </div>
       </div>
@@ -1954,6 +2082,7 @@ function bindEvents() {
       if (found) {
         state.activeResultAttempt = found;
         state.resultShowAllDetail = false;
+        state.pdfDownloaded = false;
         state.screen = "result";
         render();
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2047,6 +2176,59 @@ function bindEvents() {
     render();
   });
 
+  document.getElementById("btn-essay-fullscreen")?.addEventListener("click", () => {
+    state.modal = "essay_fs";
+    render();
+  });
+
+  const handleDownloadEssayPdf = () => {
+    if (!state.activeResultAttempt) return;
+    const att = sanitizeSubmissionPayload(state.activeResultAttempt);
+    const aPack = getExamPack(att.examId);
+    const bytes = buildEssayPdfBytes({ attempt: att, pack: aPack });
+    const blob = new Blob([bytes], { type: "application/pdf" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = buildEssayPdfFilename(att, aPack);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    state.pdfDownloaded = true;
+    if (state.modal === "essay_fs") state.modal = null;
+    render();
+    showToast("PDF Hasil (Benar/Salah) diunduh! Upload ke grup guru & isi absen.");
+  };
+
+  document.getElementById("btn-download-essay-pdf")?.addEventListener("click", handleDownloadEssayPdf);
+  document.getElementById("btn-download-essay-pdf-modal")?.addEventListener("click", handleDownloadEssayPdf);
+
+  document.getElementById("btn-copy-attendance")?.addEventListener("click", async () => {
+    if (!state.activeResultAttempt) return;
+    const att = sanitizeSubmissionPayload(state.activeResultAttempt);
+    const aPack = getExamPack(att.examId);
+    const lines = [
+      "Assalamu'alaikum Pak/Bu Guru, saya sudah selesai mengerjakan UAS Bahasa Inggris.",
+      `Nama: ${att.studentName || "-"}`,
+      `No. Absen / Kelas: ${att.studentNumber || "-"}`,
+      `Paket Soal: ${aPack.shortLabel}`,
+      `Skor PG: ${att.score}/${aPack.maxPgScore} (${att.correctCount} benar dari ${aPack.mcqCount})`
+    ];
+    if (aPack.essayCount > 0) {
+      lines.push(`Uraian: ${att.essayAnsweredCount}/${aPack.essayCount} soal (PDF Benar/Salah PG & Uraian terlampir)`);
+    } else {
+      lines.push("Bukti PDF Benar/Salah PG terlampir.");
+    }
+    const msg = lines.join("\n");
+    try {
+      await navigator.clipboard.writeText(msg);
+      showToast("Format absen tersalin! Silakan tempel di grup guru.");
+    } catch {
+      window.prompt("Salin teks absen berikut untuk dikirim ke grup guru:", msg);
+    }
+  });
+
   // Modal events
   document.getElementById("modal-backdrop")?.addEventListener("click", (e) => {
     if (e.target.id === "modal-backdrop") {
@@ -2055,6 +2237,7 @@ function bindEvents() {
   });
 
   document.getElementById("btn-close-modal")?.addEventListener("click", closeModal);
+  document.getElementById("btn-close-modal-secondary")?.addEventListener("click", closeModal);
 
   document.getElementById("btn-sheet-submit")?.addEventListener("click", () => {
     state.modal = "submit";
