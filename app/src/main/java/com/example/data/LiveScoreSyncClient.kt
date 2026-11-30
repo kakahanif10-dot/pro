@@ -16,6 +16,7 @@ data class LiveSubmissionItem(
     val id: String,
     val studentName: String,
     val studentNumber: String,
+    val answers: List<String> = List(ExamProgress.TOTAL_QUESTIONS) { "" },
     val score: Int,
     val correctCount: Int,
     val wrongCount: Int,
@@ -39,10 +40,14 @@ object LiveScoreSyncClient {
         val correctCount = attempt.correctCount.toInt().coerceIn(0, ExamProgress.TOTAL_QUESTIONS)
         val wrongCount = (ExamProgress.TOTAL_QUESTIONS - correctCount - unansweredCount).coerceAtLeast(0)
         val completedMs = attempt.completedAt?.toDate()?.time ?: System.currentTimeMillis()
+        val normalizedAnswers = List(ExamProgress.TOTAL_QUESTIONS) { idx ->
+            OptionKey.fromCode(attempt.answers.getOrNull(idx))?.code ?: ""
+        }
         return LiveSubmissionItem(
             id = attempt.id,
             studentName = attempt.studentName.ifBlank { "Siswa Kelas IX" },
             studentNumber = attempt.studentNumber,
+            answers = normalizedAnswers,
             score = attempt.score.toInt(),
             correctCount = correctCount,
             wrongCount = wrongCount,
@@ -62,6 +67,7 @@ object LiveScoreSyncClient {
                 put("id", item.id)
                 put("studentName", item.studentName)
                 put("studentNumber", item.studentNumber)
+                put("answers", JSONArray(item.answers))
                 put("score", item.score)
                 put("correctCount", item.correctCount)
                 put("wrongCount", item.wrongCount)
@@ -153,10 +159,15 @@ object LiveScoreSyncClient {
     private fun parseObj(obj: JSONObject, fallbackId: String): LiveSubmissionItem? {
         val name = obj.optString("studentName", "").trim()
         if (name.isBlank()) return null
+        val ansArr = obj.optJSONArray("answers")
+        val answers = List(ExamProgress.TOTAL_QUESTIONS) { idx ->
+            OptionKey.fromCode(ansArr?.optString(idx))?.code ?: ""
+        }
         return LiveSubmissionItem(
             id = obj.optString("id", fallbackId).ifBlank { fallbackId },
             studentName = name.take(80),
             studentNumber = obj.optString("studentNumber", "").take(30),
+            answers = answers,
             score = obj.optInt("score", 0),
             correctCount = obj.optInt("correctCount", 0),
             wrongCount = obj.optInt("wrongCount", 0),

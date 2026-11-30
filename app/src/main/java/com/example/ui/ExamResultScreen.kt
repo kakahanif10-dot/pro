@@ -28,6 +28,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +39,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -76,6 +80,8 @@ fun ExamResultScreen(
     onBackToCover: () -> Unit
 ) {
     BackHandler { onBackToCover() }
+
+    var showAllDetail by remember { mutableStateOf(false) }
 
     val correctCount = attempt.correctCount.toInt()
     val unansweredCount = ExamQuestionBank.questions.count { q ->
@@ -351,16 +357,36 @@ fun ExamResultScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = "Rekap Jawabanmu (1–50)",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Ringkasan pilihan yang kamu kirim pada ujian ini.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Rekap Jawabanmu (1–50)",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Ringkasan pilihan yang kamu kirim pada ujian ini.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                FilledTonalButton(
+                                    onClick = { showAllDetail = !showAllDetail },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag("toggle_view_all_recap_button")
+                                ) {
+                                    Text(
+                                        text = if (showAllDetail) "Tutup 1–50" else "View All 1–50",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                             Spacer(modifier = Modifier.height(12.dp))
 
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -399,6 +425,64 @@ fun ExamResultScreen(
                                                         color = cellFg
                                                     )
                                                 }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (showAllDetail) {
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ExamQuestionBank.questions.forEach { q ->
+                                        val chosen = OptionKey.fromCode(attempt.answers.getOrNull(q.number - 1))
+                                        val chosenText = chosen?.let {
+                                            "${it.label}. ${q.options[it].orEmpty()}"
+                                        } ?: "Tidak dijawab (Kosong)"
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                modifier = Modifier.padding(12.dp)
+                                            ) {
+                                                Row(
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                ) {
+                                                    Text(
+                                                        text = "Soal #${q.number}",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                    Surface(
+                                                        shape = CircleShape,
+                                                        color = if (chosen != null) SkyContainer else AmberContainer
+                                                    ) {
+                                                        Text(
+                                                            text = if (chosen != null) "Dipilih: ${chosen.label}" else "Kosong",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = if (chosen != null) OnSkyContainer else OnAmberContainer,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                }
+                                                Text(
+                                                    text = q.prompt,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = chosenText,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = if (chosen != null) SkyPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
                                             }
                                         }
                                     }

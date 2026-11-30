@@ -159,6 +159,9 @@ const state = {
   remoteSubmissions: [],
   teacherSearch: "",
   teacherSort: "newest", // "newest" | "arrival" | "absen" | "score"
+  teacherSelectedId: null,
+  teacherDetailFilter: "all", // "all" | "correct" | "wrong" | "empty"
+  resultShowAllDetail: false,
   teacherShowSetup: false,
   teacherShowScript: false,
   teacherLastSyncMs: 0,
@@ -233,7 +236,7 @@ function normalizeBaseUrl(url) {
 }
 
 function sanitizeSubmissionPayload(att) {
-  const answers = Array.isArray(att.answers) ? att.answers : [];
+  const answers = sanitizeAnswers(att.answers);
   const answered = countAnswered(answers);
   const unansweredCount =
     typeof att.unansweredCount === "number"
@@ -249,6 +252,7 @@ function sanitizeSubmissionPayload(att) {
     id: String(att.id || `att_${Date.now()}`),
     studentName: String(att.studentName || "Siswa Kelas IX").slice(0, 80),
     studentNumber: String(att.studentNumber || "").slice(0, 30),
+    answers,
     score: Number(att.score) || 0,
     correctCount,
     wrongCount,
@@ -438,6 +442,8 @@ function startTeacherRealtime() {
 
 function openTeacherPortal() {
   state.modal = "teacher";
+  state.teacherSelectedId = null;
+  state.teacherDetailFilter = "all";
   render();
   retryPendingCloudUploads();
   startTeacherRealtime();
@@ -446,6 +452,7 @@ function openTeacherPortal() {
 function closeModal() {
   if (state.modal === "teacher") {
     stopTeacherRealtime();
+    state.teacherSelectedId = null;
   }
   state.modal = null;
   render();
@@ -952,14 +959,43 @@ function renderResult() {
       </section>
 
       <section class="card">
-        <h3 class="card-title" style="margin-bottom:4px;">Rekap Jawabanmu (1–50)</h3>
-        <p style="margin:0 0 12px;font-size:12.5px;color:var(--ink-muted);">Ringkasan pilihan yang kamu kirim pada ujian ini.</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <div>
+            <h3 class="card-title" style="margin-bottom:2px;">Rekap Jawabanmu (1–50)</h3>
+            <p style="margin:0;font-size:12.5px;color:var(--ink-muted);">Ringkasan pilihan yang kamu kirim pada ujian ini.</p>
+          </div>
+          <button type="button" class="btn-mini-view" id="btn-toggle-result-detail">
+            ${state.resultShowAllDetail ? "Tutup Detail 1–50" : "📋 View All Pilihan (1–50)"}
+          </button>
+        </div>
         <div class="student-recap-grid">
           ${QUESTIONS.map((q) => {
             const chosen = att.answers[q.number - 1];
             return `<div class="recap-cell ${chosen ? "filled" : "empty"}">${q.number}. ${chosen ? chosen.toUpperCase() : "—"}</div>`;
           }).join("")}
         </div>
+        ${
+          state.resultShowAllDetail
+            ? `
+            <div class="recap-detail-list">
+              ${QUESTIONS.map((q) => {
+                const chosen = att.answers[q.number - 1];
+                const chosenText = chosen ? `${chosen.toUpperCase()}. ${q.options[chosen]}` : "Tidak dijawab (Kosong)";
+                return `
+                  <div class="recap-detail-item">
+                    <div class="recap-detail-head">
+                      <span style="color:var(--ink);">Soal #${q.number}</span>
+                      <span class="pastel-chip ${chosen ? "sky" : "amber"}" style="padding:2px 8px;font-size:11px;">${chosen ? `Dipilih: ${chosen.toUpperCase()}` : "Kosong"}</span>
+                    </div>
+                    <div class="recap-detail-prompt">${escapeHtml(q.prompt)}</div>
+                    <div class="recap-detail-choice" style="color:${chosen ? "var(--sky)" : "var(--ink-muted)"};">${escapeHtml(chosenText)}</div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          `
+            : ""
+        }
       </section>
     </main>
   `;
@@ -1091,6 +1127,44 @@ function renderModal() {
   }
 
   if (state.modal === "teacher") {
+    const selectedStudent = state.teacherSelectedId
+      ? getMergedTeacherSubmissions().find((s) => s.id === state.teacherSelectedId)
+      : null;
+
+    if (selectedStudent) {
+      return `
+        <div class="backdrop" id="modal-backdrop">
+          <div class="sheet teacher-sheet" role="dialog" aria-modal="true" aria-label="Detail Recap Jawaban 1-50">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                <button class="icon-btn" id="btn-teacher-back-list" aria-label="Kembali ke Daftar">←</button>
+                <div style="min-width:0;">
+                  <h3 class="card-title" style="margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                    #${selectedStudent.arrivalRank} ${escapeHtml(selectedStudent.studentName)}
+                  </h3>
+                  <div style="font-size:11.5px;color:var(--ink-muted);">
+                    ${selectedStudent.studentNumber ? `${escapeHtml(selectedStudent.studentNumber)} • ` : ""}Skor ${selectedStudent.score}/100 (${selectedStudent.correctCount} B / ${selectedStudent.wrongCount} S / ${selectedStudent.unansweredCount} K)
+                  </div>
+                </div>
+              </div>
+              <button class="icon-btn" id="btn-close-modal" title="Tutup" aria-label="Tutup">✕</button>
+            </div>
+
+            <div class="filter-row" style="flex-shrink:0;">
+              <button class="filter-chip ${state.teacherDetailFilter === "all" ? "active" : ""}" data-tdfilter="all">Semua (50)</button>
+              <button class="filter-chip ${state.teacherDetailFilter === "correct" ? "active" : ""}" data-tdfilter="correct">Benar (${selectedStudent.correctCount})</button>
+              <button class="filter-chip ${state.teacherDetailFilter === "wrong" ? "active" : ""}" data-tdfilter="wrong">Salah (${selectedStudent.wrongCount})</button>
+              <button class="filter-chip ${state.teacherDetailFilter === "empty" ? "active" : ""}" data-tdfilter="empty">Kosong (${selectedStudent.unansweredCount})</button>
+            </div>
+
+            <div class="teacher-scroll">
+              ${renderTeacherStudentRecapBody(selectedStudent)}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     return `
       <div class="backdrop" id="modal-backdrop">
         <div class="sheet teacher-sheet" role="dialog" aria-modal="true" aria-label="Panel Nilai Realtime Guru">
@@ -1108,64 +1182,10 @@ function renderModal() {
               </div>
             </div>
             <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button class="btn btn-outline" id="btn-export-csv" style="width:auto;min-height:40px;padding:0 12px;font-size:12px;" title="Export CSV">📥 CSV</button>
               <button class="icon-btn" id="btn-teacher-refresh" title="Refresh Nilai" aria-label="Refresh">↻</button>
               <button class="icon-btn" id="btn-close-modal" title="Tutup" aria-label="Tutup">✕</button>
             </div>
-          </div>
-
-          <div class="sync-panel-box">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;" id="btn-toggle-sync-setup">
-              <span style="font-size:13px;font-weight:700;color:var(--sky);">
-                ${state.syncUrl ? "☁️ Sync Lintas HP Aktif (Kelola)" : "☁️ Hubungkan Sync Lintas HP (Gratis & Realtime)"}
-              </span>
-              <span style="font-size:12px;font-weight:700;color:var(--ink-muted);">${state.teacherShowSetup ? "Tutup" : "Atur"}</span>
-            </div>
-            ${
-              state.teacherShowSetup
-                ? `
-                <p style="margin:0;font-size:12px;line-height:1.45;color:var(--ink-muted);">
-                  Tempel URL <strong>Firebase Realtime DB</strong> (<code>.firebaseio.com</code>) atau <strong>Google Apps Script Web App</strong> agar saat murid (misal absen 15) klik selesai, nilainya langsung muncul di sini secara realtime tanpa login Google.
-                </p>
-                <div style="display:flex;gap:8px;">
-                  <input class="input" id="input-sync-url" type="url" placeholder="https://...firebaseio.com atau https://script.google.com/..." value="${escapeHtml(state.syncUrl)}" style="height:42px;font-size:13px;" />
-                  <button class="btn btn-primary" id="btn-save-sync-url" style="width:auto;min-height:42px;padding:0 14px;font-size:13px;flex-shrink:0;">Simpan</button>
-                </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  ${
-                    state.syncUrl
-                      ? `<button class="btn btn-mint" id="btn-copy-student-link" style="width:auto;min-height:38px;padding:6px 12px;font-size:12px;">🔗 Salin Link Ujian Siswa</button>`
-                      : ""
-                  }
-                  <button class="btn btn-outline" id="btn-toggle-apps-script" style="width:auto;min-height:38px;padding:6px 12px;font-size:12px;">
-                    ${state.teacherShowScript ? "Tutup Kode Sheets" : "📄 Kode Google Sheets"}
-                  </button>
-                  <button class="btn btn-outline" id="btn-export-csv" style="width:auto;min-height:38px;padding:6px 12px;font-size:12px;">📥 Export CSV</button>
-                </div>
-                ${
-                  state.teacherShowScript
-                    ? `
-                    <div>
-                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                        <span style="font-size:11.5px;font-weight:700;color:var(--ink-muted);">Tempel di Google Sheets → Ekstensi → Apps Script → Deploy Web App (Anyone):</span>
-                        <button class="filter-chip active" id="btn-copy-script" style="padding:4px 10px;">Salin Kode</button>
-                      </div>
-                      <pre class="code-snippet-box">${escapeHtml(APPS_SCRIPT_TEMPLATE)}</pre>
-                    </div>
-                  `
-                    : ""
-                }
-              `
-                : `
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  ${
-                    state.syncUrl
-                      ? `<button class="btn btn-mint" id="btn-copy-student-link" style="width:auto;min-height:36px;padding:5px 12px;font-size:12px;">🔗 Salin Link Ujian Siswa</button>`
-                      : ""
-                  }
-                  <button class="btn btn-outline" id="btn-export-csv" style="width:auto;min-height:36px;padding:5px 12px;font-size:12px;">📥 Export CSV</button>
-                </div>
-              `
-            }
           </div>
 
           <input class="input" id="input-teacher-search" type="search" placeholder="Cari nama atau no. absen (mis. 15)..." value="${escapeHtml(state.teacherSearch)}" style="height:42px;font-size:13.5px;flex-shrink:0;" />
@@ -1225,7 +1245,7 @@ function formatTeacherSyncStatus() {
   if (state.teacherLoading) return "Menyinkronkan data nilai...";
   if (state.teacherSyncError) return state.teacherSyncError;
   if (!state.syncUrl) {
-    return `Menampilkan cache perangkat ini • Update ${timeStr} • Klik "Atur" untuk sync semua HP murid`;
+    return `Menampilkan cache perangkat ini • Update ${timeStr}`;
   }
   return `Presisi Realtime aktif • Update terakhir ${timeStr}`;
 }
@@ -1298,6 +1318,7 @@ function renderTeacherLiveBody() {
                       🕒 ${escapeHtml(timeExact)} • ${item.correctCount} B / ${item.wrongCount} S / ${item.unansweredCount} K • ${formatDurationId(item.durationSeconds)}
                     </div>
                   </div>
+                  <button type="button" class="btn-mini-view" data-teacher-recap="${escapeHtml(item.id)}">Lihat 1–50</button>
                   <span class="score-pill ${pass ? "pass" : "warn"}" style="width:46px;height:46px;font-size:17px;">${item.score}</span>
                 </div>
               `;
@@ -1307,12 +1328,80 @@ function renderTeacherLiveBody() {
   `;
 }
 
+function renderTeacherStudentRecapBody(student) {
+  const answers = sanitizeAnswers(student.answers);
+  const filteredQuestions = QUESTIONS.filter((q) => {
+    const chosen = answers[q.number - 1];
+    if (state.teacherDetailFilter === "correct") return chosen === q.correct;
+    if (state.teacherDetailFilter === "wrong") return Boolean(chosen) && chosen !== q.correct;
+    if (state.teacherDetailFilter === "empty") return !chosen;
+    return true;
+  });
+
+  return `
+    <div class="student-recap-grid">
+      ${QUESTIONS.map((q) => {
+        const chosen = answers[q.number - 1];
+        const cls = !chosen ? "empty" : chosen === q.correct ? "correct" : "wrong";
+        return `<div class="recap-cell ${cls}">${q.number}. ${chosen ? chosen.toUpperCase() : "—"}</div>`;
+      }).join("")}
+    </div>
+
+    <div class="recap-detail-list">
+      ${
+        filteredQuestions.length === 0
+          ? `<div style="text-align:center;padding:18px;color:var(--ink-muted);font-size:13px;">Tidak ada soal pada filter ini.</div>`
+          : filteredQuestions
+              .map((q) => {
+                const chosen = answers[q.number - 1];
+                const isCorrect = chosen === q.correct;
+                const statusBadge = !chosen
+                  ? `<span class="pastel-chip amber" style="padding:2px 8px;font-size:11px;">Kosong</span>`
+                  : isCorrect
+                    ? `<span class="pastel-chip mint" style="padding:2px 8px;font-size:11px;">✓ Benar (${chosen.toUpperCase()})</span>`
+                    : `<span class="pastel-chip coral" style="padding:2px 8px;font-size:11px;">✕ Salah (${chosen.toUpperCase()})</span>`;
+                const chosenText = chosen
+                  ? `${chosen.toUpperCase()}. ${q.options[chosen]}`
+                  : "Tidak dijawab";
+                return `
+                  <div class="recap-detail-item">
+                    <div class="recap-detail-head">
+                      <span>Soal #${q.number}</span>
+                      ${statusBadge}
+                    </div>
+                    <div class="recap-detail-prompt">${escapeHtml(q.prompt)}</div>
+                    <div class="recap-detail-choice" style="color:${!chosen ? "var(--ink-muted)" : isCorrect ? "var(--on-mint)" : "var(--on-coral)"};">
+                      Dipilih murid: ${escapeHtml(chosenText)}
+                    </div>
+                  </div>
+                `;
+              })
+              .join("")
+      }
+    </div>
+  `;
+}
+
 function updateTeacherLiveRegion() {
-  if (state.modal !== "teacher") return;
+  if (state.modal !== "teacher" || state.teacherSelectedId) return;
   const bodyEl = document.getElementById("teacher-live-body");
   const metaEl = document.getElementById("teacher-sync-meta");
   if (bodyEl) bodyEl.innerHTML = renderTeacherLiveBody();
   if (metaEl) metaEl.textContent = formatTeacherSyncStatus();
+  bindTeacherRowRecapButtons();
+}
+
+function bindTeacherRowRecapButtons() {
+  document.querySelectorAll("[data-teacher-recap]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-teacher-recap");
+      if (id) {
+        state.teacherSelectedId = id;
+        state.teacherDetailFilter = "all";
+        render();
+      }
+    });
+  });
 }
 
 function exportTeacherCsv() {
@@ -1479,6 +1568,10 @@ function bindEvents() {
     render();
   });
   document.getElementById("btn-result-retake")?.addEventListener("click", startFreshExam);
+  document.getElementById("btn-toggle-result-detail")?.addEventListener("click", () => {
+    state.resultShowAllDetail = !state.resultShowAllDetail;
+    render();
+  });
 
   // Modal events
   document.getElementById("modal-backdrop")?.addEventListener("click", (e) => {
@@ -1524,60 +1617,17 @@ function bindEvents() {
     fetchRemoteSubmissions();
   });
 
-  document.getElementById("btn-toggle-sync-setup")?.addEventListener("click", () => {
-    state.teacherShowSetup = !state.teacherShowSetup;
+  document.getElementById("btn-teacher-back-list")?.addEventListener("click", () => {
+    state.teacherSelectedId = null;
+    state.teacherDetailFilter = "all";
     render();
   });
 
-  document.getElementById("btn-toggle-apps-script")?.addEventListener("click", () => {
-    state.teacherShowScript = !state.teacherShowScript;
-    render();
-  });
-
-  document.getElementById("btn-save-sync-url")?.addEventListener("click", () => {
-    const val = (document.getElementById("input-sync-url")?.value || "").trim();
-    if (val && !/^https?:\/\//i.test(val)) {
-      showToast("URL harus diawali https://");
-      return;
-    }
-    state.syncUrl = val;
-    try {
-      if (val) localStorage.setItem(STORAGE_KEYS.SYNC_URL, val);
-      else localStorage.removeItem(STORAGE_KEYS.SYNC_URL);
-    } catch {
-      // Ignore storage errors
-    }
-    state.teacherSyncError = null;
-    state.remoteSubmissions = [];
-    render();
-    if (val) {
-      retryPendingCloudUploads();
-      startTeacherRealtime();
-      showToast("Sync realtime terhubung!");
-    } else {
-      stopTeacherRealtime();
-      showToast("Sync cloud dinonaktifkan (mode lokal).");
-    }
-  });
-
-  document.getElementById("btn-copy-student-link")?.addEventListener("click", async () => {
-    if (!state.syncUrl) return;
-    const shareUrl = `${window.location.origin}${window.location.pathname}?sync=${encodeURIComponent(state.syncUrl)}`;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      showToast("Link ujian siswa (sync aktif) disalin! Bagikan link ini ke kelas.");
-    } catch {
-      showToast(shareUrl);
-    }
-  });
-
-  document.getElementById("btn-copy-script")?.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(APPS_SCRIPT_TEMPLATE);
-      showToast("Kode Google Apps Script berhasil disalin.");
-    } catch {
-      showToast("Gagal menyalin otomatis, blok & salin manual kode di atas.");
-    }
+  document.querySelectorAll("[data-tdfilter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.teacherDetailFilter = btn.getAttribute("data-tdfilter");
+      render();
+    });
   });
 
   document.getElementById("btn-export-csv")?.addEventListener("click", exportTeacherCsv);
@@ -1593,6 +1643,8 @@ function bindEvents() {
       render();
     });
   });
+
+  bindTeacherRowRecapButtons();
 
   document.getElementById("range-text-scale")?.addEventListener("input", (e) => {
     state.prefs.textScale = Number(e.target.value) || 1;
