@@ -7,10 +7,10 @@ import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 
 enum class OptionKey(val code: String, val label: String) {
-    A("a", "a"),
-    B("b", "b"),
-    C("c", "c"),
-    D("d", "d");
+    A("a", "A"),
+    B("b", "B"),
+    C("c", "C"),
+    D("d", "D");
 
     companion object {
         fun fromCode(raw: String?): OptionKey? =
@@ -52,7 +52,7 @@ data class ExamProgress(
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     companion object {
-        const val EXAM_ID_DEFAULT = "uas_ganjil_2026"
+        const val EXAM_ID_DEFAULT = "uas_ganjil_ix_2026"
         const val TOTAL_QUESTIONS = 50
         const val TOTAL_EXAM_SECONDS = 5400L // 90 menit
         const val STATUS_IN_PROGRESS = "in_progress"

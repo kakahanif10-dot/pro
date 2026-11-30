@@ -156,7 +156,7 @@ fun ExamResultScreen(
                                     .padding(20.dp)
                             ) {
                                 Text(
-                                    text = "BUKTI HASIL UAS BAHASA INGGRIS • KELAS X",
+                                    text = "BUKTI HASIL UAS BAHASA INGGRIS • KELAS IX",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = MaterialTheme.colorScheme.secondary
@@ -240,7 +240,7 @@ fun ExamResultScreen(
                                     ) {
                                         IdentityResultRow(
                                             label = "Nama Siswa",
-                                            value = attempt.studentName.ifBlank { "Siswa Kelas X" }
+                                            value = attempt.studentName.ifBlank { "Siswa Kelas IX" }
                                         )
                                         IdentityResultRow(
                                             label = "No. Absen / Kelas",
@@ -393,7 +393,7 @@ fun ExamResultScreen(
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Text(
-                                                        text = "$number. ${chosen?.code ?: "—"}",
+                                                        text = "$number. ${chosen?.label ?: "—"}",
                                                         style = MaterialTheme.typography.labelMedium,
                                                         fontWeight = FontWeight.Bold,
                                                         color = cellFg

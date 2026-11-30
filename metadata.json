@@ -1,6 +1,6 @@
 {
-  "name": "UAS Inggris X",
-  "description": "Aplikasi ujian pilihan ganda Bahasa Inggris Kelas X (50 soal) sesuai PDF dengan kunci jawaban, pembahasan, skor otomatis, mode offline, dan sinkronisasi progres cloud.",
+  "name": "UAS Inggris IX",
+  "description": "Aplikasi ujian pilihan ganda Bahasa Inggris Kelas IX Fase D SMPIT Bina Salam (50 soal) sesuai kisi-kisi UAS Semester Ganjil 2026/2027 dengan mode offline, timer merah minus, dan kartu skor siap screenshot.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

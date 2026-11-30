@@ -4,9 +4,9 @@ const TOTAL_QUESTIONS = 50;
 const TOTAL_SECONDS = 5400; // 90 menit
 
 const STORAGE_KEYS = {
-  PROGRESS: "uas_inggris_x_progress_v1",
-  ATTEMPTS: "uas_inggris_x_attempts_v1",
-  PREFS: "uas_inggris_x_prefs_v1"
+  PROGRESS: "uas_inggris_ix_progress_v1",
+  ATTEMPTS: "uas_inggris_ix_attempts_v1",
+  PREFS: "uas_inggris_ix_prefs_v1"
 };
 
 function createEmptyAnswers() {
@@ -293,7 +293,7 @@ function submitExam() {
   const correctCount = calculateCorrectCount(answers);
   const score = correctCount * 2;
   const durationSeconds = Math.max(0, TOTAL_SECONDS - state.progress.remainingSeconds);
-  const safeName = (state.progress.studentName || "").trim() || "Siswa Kelas X";
+  const safeName = (state.progress.studentName || "").trim() || "Siswa Kelas IX";
   const safeNumber = (state.progress.studentNumber || "").trim();
 
   const attempt = {
@@ -339,8 +339,8 @@ function renderCover() {
         <div class="topbar-left">
           <span class="brand-dot" aria-hidden="true">📘</span>
           <div style="min-width:0;">
-            <h1 class="topbar-title">UAS Inggris Kelas X</h1>
-            <div class="topbar-sub">Ruang Ujian Siswa • Offline Ready</div>
+            <h1 class="topbar-title">UAS Inggris IX</h1>
+            <div class="topbar-sub">SMPIT Bina Salam • Offline Ready</div>
           </div>
         </div>
         <div class="topbar-actions">
@@ -353,9 +353,9 @@ function renderCover() {
     <main class="main-content">
       <section class="hero-white-card">
         <div class="hero-ribbon"></div>
-        <span class="hero-kicker">✨ KELAS X / FASE E • SEMESTER GANJIL</span>
+        <span class="hero-kicker">✨ KELAS IX / FASE D • SEMESTER GANJIL</span>
         <h2 class="hero-title">${firstName ? `Semangat Ujian, ${escapeHtml(firstName)}! 👋` : "Ujian Akhir Semester Bahasa Inggris"}</h2>
-        <p class="hero-sub">Tahun Pelajaran 2026/2027 • Kerjakan dengan tenang dan teliti. Progres tersimpan otomatis di cache browser tanpa perlu login.</p>
+        <p class="hero-sub">SMPIT Bina Salam • Tahun Ajaran 2026/2027 • Kerjakan dengan tenang dan teliti. Progres tersimpan otomatis di cache browser tanpa perlu login.</p>
         <div class="chip-row">
           <span class="pastel-chip sky">📝 50 Pilihan Ganda</span>
           <span class="pastel-chip amber">⏱️ 90 Menit</span>
@@ -372,7 +372,7 @@ function renderCover() {
         </div>
         <div class="field-group">
           <label class="field-label" for="input-student-number">No. Absen / Kelas</label>
-          <input class="input" id="input-student-number" type="text" maxlength="30" placeholder="Contoh: 14 / X-E2" value="${escapeHtml(state.progress.studentNumber)}" />
+          <input class="input" id="input-student-number" type="text" maxlength="30" placeholder="Contoh: 14 / IX-A" value="${escapeHtml(state.progress.studentNumber)}" />
         </div>
 
         ${
@@ -447,7 +447,7 @@ function renderCover() {
                     <button class="history-item" data-open-attempt="${escapeHtml(att.id)}">
                       <span class="score-pill ${pass ? "pass" : "warn"}">${att.score}</span>
                       <div style="flex:1;min-width:0;">
-                        <div style="font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(att.studentName || "Siswa Kelas X")}</div>
+                        <div style="font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(att.studentName || "Siswa Kelas IX")}</div>
                         <div style="font-size:12.5px;font-weight:700;color:${pass ? "var(--mint)" : "var(--amber)"};">${att.correctCount}/50 Benar • ${formatDurationId(att.durationSeconds)}</div>
                         <div style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(dt)}</div>
                       </div>
@@ -539,8 +539,11 @@ function renderQuiz() {
       }
 
       <section class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <span class="pastel-chip sky" style="padding:4px 10px;">Pertanyaan #${num}</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="pastel-chip sky" style="padding:4px 10px;">Pertanyaan #${num}</span>
+            ${q.chapter ? `<span class="pastel-chip mint" style="padding:4px 10px;">${escapeHtml(q.chapter)}</span>` : ""}
+          </div>
           ${isFlagged ? `<span class="pastel-chip amber" style="padding:4px 10px;">⚑ Ragu-ragu</span>` : ""}
         </div>
         <p class="question-prompt">${num}. ${escapeHtml(q.prompt)}</p>
@@ -550,10 +553,11 @@ function renderQuiz() {
         ${["a", "b", "c", "d"]
           .map((code) => {
             const isSel = selected === code;
+            const upper = code.toUpperCase();
             return `
             <button class="option-btn ${isSel ? "selected" : ""}" data-option="${code}">
-              <span class="option-badge">${isSel ? "✓" : code}</span>
-              <span class="option-text">${code}. ${escapeHtml(q.options[code])}</span>
+              <span class="option-badge">${isSel ? "✓" : upper}</span>
+              <span class="option-text">${upper}. ${escapeHtml(q.options[code])}</span>
             </button>
           `;
           })
@@ -625,7 +629,7 @@ function renderResult() {
     <main class="main-content">
       <section class="score-white-hero">
         <div class="hero-ribbon"></div>
-        <span class="ss-exam-tag">BUKTI HASIL UAS BAHASA INGGRIS • KELAS X</span>
+        <span class="ss-exam-tag">BUKTI HASIL UAS BAHASA INGGRIS • KELAS IX</span>
         <span class="pastel-chip mint">🏆 ${predicate}</span>
 
         <div class="score-circle">
@@ -636,7 +640,7 @@ function renderResult() {
         <div class="ss-identity-box">
           <div class="ss-row">
             <span class="ss-label">Nama Siswa</span>
-            <span class="ss-val">${escapeHtml(att.studentName || "Siswa Kelas X")}</span>
+            <span class="ss-val">${escapeHtml(att.studentName || "Siswa Kelas IX")}</span>
           </div>
           <div class="ss-row">
             <span class="ss-label">No. Absen / Kelas</span>
@@ -669,7 +673,7 @@ function renderResult() {
         <div class="student-recap-grid">
           ${QUESTIONS.map((q) => {
             const chosen = att.answers[q.number - 1];
-            return `<div class="recap-cell ${chosen ? "filled" : "empty"}">${q.number}. ${chosen || "—"}</div>`;
+            return `<div class="recap-cell ${chosen ? "filled" : "empty"}">${q.number}. ${chosen ? chosen.toUpperCase() : "—"}</div>`;
           }).join("")}
         </div>
       </section>

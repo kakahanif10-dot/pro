@@ -1,7 +1,7 @@
 {
-  "name": "UAS Bahasa Inggris Kelas X",
-  "short_name": "UAS Inggris X",
-  "description": "Aplikasi ujian siswa 50 soal pilihan ganda UAS Bahasa Inggris Kelas X dengan skor otomatis, rekap jawaban, mode offline, dan sinkronisasi cloud.",
+  "name": "UAS Bahasa Inggris Kelas IX",
+  "short_name": "UAS Inggris IX",
+  "description": "Aplikasi ujian siswa 50 soal pilihan ganda UAS Bahasa Inggris Kelas IX (SMPIT Bina Salam) dengan skor otomatis, rekap jawaban, dan mode offline.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

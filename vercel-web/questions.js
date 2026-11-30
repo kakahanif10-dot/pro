@@ -1,471 +1,662 @@
 export const GENERAL_INSTRUCTIONS = [
-  "Berdoalah sebelum mengerjakan soal dan tulis nama serta nomor absen pada lembar jawaban.",
-  "Pilih satu jawaban yang paling tepat (a, b, c, atau d) dengan menyilang atau menghitamkan lembar jawaban.",
-  "Kerjakan soal yang kamu anggap mudah terlebih dahulu.",
-  "Periksa kembali jawabanmu sebelum dikumpulkan. Setiap jawaban benar bernilai 2 poin."
+  "Pilih satu jawaban yang paling tepat (A, B, C, atau D) pada tiap nomor.",
+  "Cakupan materi: Chapter 1 Exploring Fauna of Indonesia (1–16), Chapter 2 Taking Trips (17–33), dan Chapter 3 Journey to Fantasy Worlds (34–50).",
+  "Bacalah teks bacaan dengan teliti untuk menjawab soal nomor 1–7, 17–22, dan 34–40.",
+  "Alokasi waktu 90 menit; jika waktu habis, timer berwarna merah dan terus berjalan. Setiap jawaban benar bernilai 2 poin (skor maksimal 100)."
 ];
 
 export const PASSAGES = {
-  text_1: {
-    id: "text_1",
-    title: "Text 1",
-    instruction: "Read Text 1 for questions 35–38.",
-    header: null,
-    body: "Imagine you are in a noisy train station and your friend is on the other side of the platform. You cannot shout, so you wave your hand and point to the train. Your friend understands immediately. This is nonverbal communication: sending messages without words. We use our faces, hands, and bodies every day. A smile shows happiness, a frown shows worry or anger, and a thumbs-up means “good job” in many countries. However, not all gestures have the same meaning everywhere. For example, the “OK” sign is friendly in many places but rude in a few countries. This is why travellers should learn a little about local gestures before they visit."
+  passage_1: {
+    id: "passage_1",
+    title: "The Komodo Dragon",
+    instruction: "Bacalah teks berikut untuk menjawab soal nomor 1 sampai 7.",
+    header: "The Komodo Dragon",
+    body:
+      "The Komodo dragon is the largest living lizard in the world. It lives on Komodo Island, Rinca Island, and Flores in Indonesia. An adult Komodo dragon can grow up to three meters long and weigh about seventy kilograms. It has a long tail, strong legs, and sharp claws. The Komodo dragon eats deer, birds, and eggs. It can run fast, but only for a short distance. Because their number is decreasing, the Indonesian government protects them in Komodo National Park."
   },
-  text_2: {
-    id: "text_2",
-    title: "Text 2",
-    instruction: "Read Text 2 for questions 39–42.",
-    header: "ANNOUNCEMENT",
-    body: "SMAN 1 Harapan will hold a “Clean River Day” on Saturday, 12 December, at 7 a.m. All Grade X students are going to meet at the school gate. Students should wear sports uniforms and bring gloves and a bottle of drinking water. The school will provide trash bags. Because the river is polluted by plastic waste, this activity aims to protect the environment. Students who want to join must register with their class leader before Wednesday."
+  passage_2: {
+    id: "passage_2",
+    title: "My Trip to Labuan Bajo",
+    instruction: "Bacalah teks berikut untuk menjawab soal nomor 17 sampai 22.",
+    header: "My Trip to Labuan Bajo",
+    body:
+      "Last holiday, my family and I went to Labuan Bajo in East Nusa Tenggara. We left Jakarta at 6 a.m. and arrived in the late morning. First, we checked in at a small hotel near the harbor. After that, we took a boat to Padar Island. We hiked to the top and saw a beautiful view of three bays with different colors. Then, we went to Pink Beach and swam there. Finally, we watched Komodo dragons on Komodo Island. I was so happy and proud of Indonesia. It was an unforgettable trip."
   },
-  text_3: {
-    id: "text_3",
-    title: "Text 3",
-    instruction: "Read Text 3 for questions 43–46.",
-    header: null,
-    body: "Hi Sinta,\nHow are you? I’m writing to tell you about my plans for the holiday. Next week, my family is visiting my grandparents in Malang. We’ve bought the train tickets already. I’m going to help my grandfather in his small garden because he is 70 years old and cannot work too much. I think I will also take many photos of the mountains. What about you? Are you doing anything special?\nWrite back soon!\nBest wishes,\nDani"
-  },
-  text_4: {
-    id: "text_4",
-    title: "Text 4",
-    instruction: "Read Text 4 for questions 47–50.",
-    header: null,
-    body: "Many teenagers spend more than four hours a day on their phones. Some of them are chatting with friends, while others are watching videos or playing games. Experts say that phones are useful, but too much screen time can make teenagers tired and less focused at school. Therefore, doctors advise young people to put their phones away one hour before bedtime. Some schools are also starting phone-free lessons so that students can talk to each other face to face."
+  passage_3: {
+    id: "passage_3",
+    title: "Dina and the Talking Cat",
+    instruction: "Bacalah teks berikut untuk menjawab soal nomor 34 sampai 40.",
+    header: "Dina and the Talking Cat",
+    body:
+      "One rainy afternoon, Dina found a small cat under a tree. To her surprise, the cat could talk. \"Please help me,\" said the cat. \"A witch took my magic crown and hid it in the old tower.\" Dina was afraid, but she wanted to help. She climbed the stairs quietly while the witch was sleeping. She found the crown in a wooden box and took it. Suddenly, the witch woke up and shouted angrily. Dina ran as fast as she could and gave the crown to the cat. The cat turned into a handsome prince, and the witch disappeared forever. Dina learned that being brave and kind can solve problems."
   }
 };
 
 export const QUESTIONS = [
+  // Chapter 1: Exploring Fauna of Indonesia (1-16)
   {
     number: 1,
-    prompt: "My father ____ the news every morning.",
-    options: { a: "watches", b: "watch", c: "is watching", d: "watching" },
-    correct: "a"
+    chapter: "Chapter 1: Fauna",
+    passageId: "passage_1",
+    prompt: "What is the text mainly about?",
+    options: {
+      a: "Komodo National Park",
+      b: "The Komodo dragon",
+      c: "Deer in Flores",
+      d: "Lizards in Java"
+    },
+    correct: "b"
   },
   {
     number: 2,
-    prompt: "Be quiet! The baby ____.",
-    options: { a: "sleeps", b: "sleep", c: "is sleeping", d: "slept" },
-    correct: "c"
-  },
-  {
-    number: 3,
-    prompt: "____ you ____ English on Saturdays?",
-    options: { a: "Do / study", b: "Does / study", c: "Are / studying", d: "Do / studies" },
-    correct: "a"
-  },
-  {
-    number: 4,
-    prompt: "Rina ____ her homework at the moment.",
-    options: { a: "doesn’t do", b: "isn’t doing", c: "don’t doing", d: "not doing" },
-    correct: "b"
-  },
-  {
-    number: 5,
-    prompt: "I ____ the answer to this question.",
-    options: { a: "am knowing", b: "knowing", c: "knows", d: "know" },
+    chapter: "Chapter 1: Fauna",
+    passageId: "passage_1",
+    prompt: "Where does the Komodo dragon live?",
+    options: {
+      a: "In Java, Bali, and Sumatra",
+      b: "In Sulawesi, Papua, and Borneo",
+      c: "In Lombok, Sumba, and Timor",
+      d: "On Komodo Island, Rinca Island, and Flores"
+    },
     correct: "d"
   },
   {
-    number: 6,
-    prompt: "The sun ____ in the east.",
-    options: { a: "rise", b: "rises", c: "is rising", d: "rose" },
-    correct: "b"
-  },
-  {
-    number: 7,
-    prompt: "Which sentence uses the present continuous for a temporary situation?",
+    number: 3,
+    chapter: "Chapter 1: Fauna",
+    passageId: "passage_1",
+    prompt: "\"An adult Komodo dragon can grow up to three meters long.\" The word \"adult\" is closest in meaning to ...",
     options: {
-      a: "She is working at her uncle’s shop this month.",
-      b: "She works in a bank.",
-      c: "She works hard every day.",
-      d: "She works from Monday to Friday."
+      a: "fully grown",
+      b: "baby",
+      c: "weak",
+      d: "young"
     },
     correct: "a"
   },
   {
-    number: 8,
-    prompt: "Choose the correct sentence.",
+    number: 4,
+    chapter: "Chapter 1: Fauna",
+    passageId: "passage_1",
+    prompt: "Which food is NOT eaten by the Komodo dragon according to the text?",
     options: {
-      a: "He don’t play the guitar.",
-      b: "He doesn’t plays the guitar.",
-      c: "He doesn’t play the guitar.",
-      d: "He not play the guitar."
+      a: "Deer",
+      b: "Birds",
+      c: "Grass",
+      d: "Eggs"
+    },
+    correct: "c"
+  },
+  {
+    number: 5,
+    chapter: "Chapter 1: Fauna",
+    passageId: "passage_1",
+    prompt: "Why does the Indonesian government protect the Komodo dragon?",
+    options: {
+      a: "Because they run fast",
+      b: "Because their number is decreasing",
+      c: "Because they live on islands",
+      d: "Because they eat deer"
+    },
+    correct: "b"
+  },
+  {
+    number: 6,
+    chapter: "Chapter 1: Fauna",
+    passageId: "passage_1",
+    prompt: "\"It has a long tail, strong legs, and sharp claws.\" This sentence describes the Komodo dragon's ...",
+    options: {
+      a: "physical appearance",
+      b: "habitat",
+      c: "daily activity",
+      d: "favorite food"
+    },
+    correct: "a"
+  },
+  {
+    number: 7,
+    chapter: "Chapter 1: Fauna",
+    passageId: "passage_1",
+    prompt: "\"It can run fast, but only for a short distance.\" The word \"It\" refers to ...",
+    options: {
+      a: "Komodo Island",
+      b: "the deer",
+      c: "the government",
+      d: "the Komodo dragon"
+    },
+    correct: "d"
+  },
+  {
+    number: 8,
+    chapter: "Chapter 1: Fauna",
+    prompt: "The orangutan ___ in the rainforests of Kalimantan and Sumatra.",
+    options: {
+      a: "live",
+      b: "living",
+      c: "lives",
+      d: "lived"
     },
     correct: "c"
   },
   {
     number: 9,
-    prompt: "You are Dika’s classmate, ____?",
-    options: { a: "aren’t you", b: "are you", c: "don’t you", d: "isn’t he" },
-    correct: "a"
+    chapter: "Chapter 1: Fauna",
+    prompt: "An elephant is ___ than a cat.",
+    options: {
+      a: "big",
+      b: "bigger",
+      c: "biggest",
+      d: "more big"
+    },
+    correct: "b"
   },
   {
     number: 10,
-    prompt: "She doesn’t live near here, ____?",
-    options: { a: "doesn’t she", b: "is she", c: "do she", d: "does she" },
-    correct: "d"
-  },
-  {
-    number: 11,
-    prompt: "The students were late, ____?",
-    options: { a: "weren’t they", b: "were they", c: "didn’t they", d: "wasn’t they" },
+    chapter: "Chapter 1: Fauna",
+    prompt: "The Javan rhino is one of ___ animals in the world.",
+    options: {
+      a: "the rarest",
+      b: "rare",
+      c: "rarer",
+      d: "more rare"
+    },
     correct: "a"
   },
   {
+    number: 11,
+    chapter: "Chapter 1: Fauna",
+    prompt: "Which word means \"in danger of disappearing from the earth\"?",
+    options: {
+      a: "Domestic",
+      b: "Harmless",
+      c: "Endangered",
+      d: "Wild"
+    },
+    correct: "c"
+  },
+  {
     number: 12,
-    prompt: "Your uncle works in a hospital, ____?",
-    options: { a: "isn’t he", b: "does he", c: "don’t he", d: "doesn’t he" },
+    chapter: "Chapter 1: Fauna",
+    prompt: "A place where an animal lives naturally is called its ...",
+    options: {
+      a: "diet",
+      b: "predator",
+      c: "skin",
+      d: "habitat"
+    },
     correct: "d"
   },
   {
     number: 13,
-    prompt: "Let’s finish the task now, ____?",
-    options: { a: "will we", b: "don’t we", c: "shall we", d: "do we" },
-    correct: "c"
+    chapter: "Chapter 1: Fauna",
+    prompt: "The Cenderawasih from Papua is also known as the Bird of ...",
+    options: {
+      a: "Paradise",
+      b: "Prey",
+      c: "Night",
+      d: "Peace"
+    },
+    correct: "a"
   },
   {
     number: 14,
-    prompt: "They can’t swim, ____?",
-    options: { a: "can’t they", b: "can they", c: "do they", d: "are they" },
+    chapter: "Chapter 1: Fauna",
+    prompt: "In a descriptive text about an animal, the part that introduces the animal (what it is and where it lives) is called ...",
+    options: {
+      a: "complication",
+      b: "identification",
+      c: "resolution",
+      d: "reorientation"
+    },
     correct: "b"
   },
   {
     number: 15,
-    prompt: "Everybody enjoys music, ____?",
-    options: { a: "doesn’t he", b: "isn’t it", c: "do they", d: "don’t they" },
-    correct: "d"
-  },
-  {
-    number: 16,
-    prompt: "There are many students in the hall, ____?",
-    options: { a: "are there", b: "aren’t they", c: "aren’t there", d: "don’t there" },
+    chapter: "Chapter 1: Fauna",
+    prompt: "We ___ protect endangered animals so that they will not become extinct.",
+    options: {
+      a: "should to",
+      b: "shoulds",
+      c: "should",
+      d: "are should"
+    },
     correct: "c"
   },
   {
-    number: 17,
-    prompt: "A child between one and three years old who has just learned to walk is called a ____.",
-    options: { a: "baby", b: "teenager", c: "pensioner", d: "toddler" },
+    number: 16,
+    chapter: "Chapter 1: Fauna",
+    prompt: "Sumatran tigers are almost extinct because of illegal hunting and ___.",
+    options: {
+      a: "vaccination",
+      b: "celebration",
+      c: "decoration",
+      d: "deforestation"
+    },
     correct: "d"
+  },
+
+  // Chapter 2: Taking Trips (17-33)
+  {
+    number: 17,
+    chapter: "Chapter 2: Taking Trips",
+    passageId: "passage_2",
+    prompt: "What is the text mainly about?",
+    options: {
+      a: "How to travel to Komodo Island",
+      b: "The writer's personal experience on a trip to Labuan Bajo",
+      c: "A hotel in Labuan Bajo",
+      d: "A description of Pink Beach"
+    },
+    correct: "b"
   },
   {
     number: 18,
-    prompt: "“Mrs. Lina is in her early thirties.” She is about ____ years old.",
-    options: { a: "31", b: "26", c: "38", d: "45" },
+    chapter: "Chapter 2: Taking Trips",
+    passageId: "passage_2",
+    prompt: "When did the writer go to Labuan Bajo?",
+    options: {
+      a: "Last holiday",
+      b: "Next holiday",
+      c: "Every holiday",
+      d: "Tomorrow"
+    },
     correct: "a"
   },
   {
     number: 19,
-    prompt: "Which list is in the correct order from youngest to oldest?",
+    chapter: "Chapter 2: Taking Trips",
+    passageId: "passage_2",
+    prompt: "What did the writer do after checking in at the hotel?",
     options: {
-      a: "teenager, toddler, middle-aged, elderly",
-      b: "elderly, middle-aged, teenager, toddler",
-      c: "toddler, teenager, middle-aged, elderly",
-      d: "toddler, middle-aged, teenager, elderly"
+      a: "They swam at Pink Beach",
+      b: "They watched Komodo dragons",
+      c: "They took a boat to Padar Island",
+      d: "They went back to Jakarta"
     },
     correct: "c"
   },
   {
     number: 20,
-    prompt: "A person who has stopped working because of age is a ____.",
-    options: { a: "pensioner", b: "toddler", c: "teenager", d: "child" },
-    correct: "a"
+    chapter: "Chapter 2: Taking Trips",
+    passageId: "passage_2",
+    prompt: "Which activity did the writer do last?",
+    options: {
+      a: "Hiking on Padar Island",
+      b: "Swimming at Pink Beach",
+      c: "Checking in at the hotel",
+      d: "Watching Komodo dragons"
+    },
+    correct: "d"
   },
   {
     number: 21,
-    prompt: "Which activity is a main cause of deforestation?",
+    chapter: "Chapter 2: Taking Trips",
+    passageId: "passage_2",
+    prompt: "\"Finally, we watched Komodo dragons.\" The word \"finally\" is used to show ...",
     options: {
-      a: "Planting trees in the city",
-      b: "Recycling old paper",
-      c: "Cutting down forests to make farms and roads",
-      d: "Using solar panels"
+      a: "the last event",
+      b: "the first event",
+      c: "a reason",
+      d: "a contrast"
+    },
+    correct: "a"
+  },
+  {
+    number: 22,
+    chapter: "Chapter 2: Taking Trips",
+    passageId: "passage_2",
+    prompt: "How did the writer feel about the trip?",
+    options: {
+      a: "Bored and tired",
+      b: "Happy and proud",
+      c: "Angry and sad",
+      d: "Afraid and worried"
+    },
+    correct: "b"
+  },
+  {
+    number: 23,
+    chapter: "Chapter 2: Taking Trips",
+    prompt: "Last week, my class ___ to a national park.",
+    options: {
+      a: "go",
+      b: "goes",
+      c: "going",
+      d: "went"
+    },
+    correct: "d"
+  },
+  {
+    number: 24,
+    chapter: "Chapter 2: Taking Trips",
+    prompt: "What is the past form of the verb \"see\"?",
+    options: {
+      a: "seen",
+      b: "seed",
+      c: "saw",
+      d: "sees"
     },
     correct: "c"
   },
   {
-    number: 22,
-    prompt: "The government asks people to ____ plastic bags because they take hundreds of years to break down.",
-    options: { a: "increase", b: "pollute", c: "waste", d: "reduce" },
-    correct: "d"
-  },
-  {
-    number: 23,
-    prompt: "Solar and wind power are examples of ____ energy.",
-    options: { a: "fossil", b: "renewable", c: "extinct", d: "polluted" },
-    correct: "b"
-  },
-  {
-    number: 24,
-    prompt: "If an animal is ____, there are no more of its kind alive.",
-    options: { a: "endangered", b: "recycled", c: "extinct", d: "renewable" },
-    correct: "c"
-  },
-  {
     number: 25,
-    prompt: "Which activity helps save energy?",
+    chapter: "Chapter 2: Taking Trips",
+    prompt: "We ___ at the hotel at 3 p.m. yesterday.",
     options: {
-      a: "Turning off unused lights",
-      b: "Leaving the TV on all day",
-      c: "Using the air conditioner with the window open",
-      d: "Leaving the fan on in an empty room"
+      a: "arrived",
+      b: "arrive",
+      c: "arrives",
+      d: "arriving"
     },
     correct: "a"
   },
   {
     number: 26,
-    prompt: "What does “global warming” mean?",
+    chapter: "Chapter 2: Taking Trips",
+    prompt: "I ___ swim in the sea because the water was cold.",
     options: {
-      a: "The Earth is becoming colder every year.",
-      b: "There are more forests than before.",
-      c: "The Earth’s temperature is slowly rising.",
-      d: "Rivers are becoming cleaner."
+      a: "don't",
+      b: "didn't",
+      c: "wasn't",
+      d: "not"
     },
-    correct: "c"
+    correct: "b"
   },
   {
     number: 27,
-    prompt: "A: I forgot my pen. B: Don’t worry. I ____ you mine.",
-    options: { a: "lent", b: "am lending", c: "lend", d: "will lend" },
-    correct: "d"
+    chapter: "Chapter 2: Taking Trips",
+    prompt: "___ you enjoy the trip yesterday?",
+    options: {
+      a: "Do",
+      b: "Does",
+      c: "Did",
+      d: "Are"
+    },
+    correct: "c"
   },
   {
     number: 28,
-    prompt: "My class ____ on a school trip to Bandung next Friday. The bus is already booked.",
-    options: { a: "is going", b: "went", c: "go", d: "has gone" },
-    correct: "a"
-  },
-  {
-    number: 29,
-    prompt: "Look at that car! It ____ into the tree!",
-    options: { a: "will crashing", b: "crashes", c: "crashed", d: "is going to crash" },
-    correct: "d"
-  },
-  {
-    number: 30,
-    prompt: "I think Indonesia ____ the match tomorrow.",
-    options: { a: "will win", b: "won", c: "winning", d: "is win" },
-    correct: "a"
-  },
-  {
-    number: 31,
-    prompt: "Which sentence is correct?",
+    chapter: "Chapter 2: Taking Trips",
+    prompt: "Choose the best connectors: \"___, we packed our bags. ___, we took a taxi to the airport.\"",
     options: {
-      a: "She is going buy a laptop next month.",
-      b: "She will to buy a laptop next month.",
-      c: "She going to buy a laptop next month.",
-      d: "She is going to buy a laptop next month."
+      a: "Finally, First",
+      b: "After that, First",
+      c: "Finally, Then",
+      d: "First, After that"
     },
     correct: "d"
   },
   {
-    number: 32,
-    prompt: "I have saved enough money. I ____ a new phone.",
-    options: { a: "will to buy", b: "am buy", c: "am going to buy", d: "buying" },
-    correct: "c"
-  },
-  {
-    number: 33,
-    prompt: "Don’t worry. I ____ you with your homework.",
-    options: { a: "helped", b: "helping", c: "helps", d: "will help" },
-    correct: "d"
-  },
-  {
-    number: 34,
-    prompt: "A: What ____ tonight? B: I’m meeting my friends at seven.",
-    options: { a: "are you doing", b: "do you do", c: "will you do", d: "did you do" },
+    number: 29,
+    chapter: "Chapter 2: Taking Trips",
+    prompt: "Which time expression is used with the simple past?",
+    options: {
+      a: "Last month",
+      b: "Next week",
+      c: "Right now",
+      d: "Every morning"
+    },
     correct: "a"
   },
   {
-    number: 35,
-    passageId: "text_1",
-    prompt: "What is the main idea of Text 1?",
+    number: 30,
+    chapter: "Chapter 2: Taking Trips",
+    prompt: "Which sentence is correct?",
     options: {
-      a: "Train stations are always noisy.",
-      b: "Nonverbal communication sends messages without words, and gestures can differ between places.",
-      c: "The OK sign is always rude.",
-      d: "Travellers should avoid talking to local people."
+      a: "We visit Borobudur last year.",
+      b: "We visiting Borobudur last year.",
+      c: "We visited Borobudur last year.",
+      d: "We was visit Borobudur last year."
+    },
+    correct: "c"
+  },
+  {
+    number: 31,
+    chapter: "Chapter 2: Taking Trips",
+    prompt: "I ___ some souvenirs for my friends at the market.",
+    options: {
+      a: "buy",
+      b: "bought",
+      c: "buyed",
+      d: "buys"
+    },
+    correct: "b"
+  },
+  {
+    number: 32,
+    chapter: "Chapter 2: Taking Trips",
+    prompt: "In a recount text, the part that tells who, where, and when is called ...",
+    options: {
+      a: "events",
+      b: "reorientation",
+      c: "complication",
+      d: "orientation"
+    },
+    correct: "d"
+  },
+  {
+    number: 33,
+    chapter: "Chapter 2: Taking Trips",
+    prompt:
+      "Arrange the sentences into a good paragraph.\n1. Then we hiked to the waterfall.\n2. We arrived at the camp at noon.\n3. Last Sunday, our class went to Cibodas.\n4. Finally, we went home happily.",
+    options: {
+      a: "3 - 2 - 1 - 4",
+      b: "2 - 3 - 1 - 4",
+      c: "3 - 1 - 2 - 4",
+      d: "1 - 2 - 3 - 4"
+    },
+    correct: "a"
+  },
+
+  // Chapter 3: Journey to Fantasy Worlds (34-50)
+  {
+    number: 34,
+    chapter: "Chapter 3: Fantasy Worlds",
+    passageId: "passage_3",
+    prompt: "Who is the main character of the story?",
+    options: {
+      a: "The cat",
+      b: "The witch",
+      c: "Dina",
+      d: "The prince"
+    },
+    correct: "c"
+  },
+  {
+    number: 35,
+    chapter: "Chapter 3: Fantasy Worlds",
+    passageId: "passage_3",
+    prompt: "Where did the witch hide the magic crown?",
+    options: {
+      a: "Under a tree",
+      b: "In the old tower",
+      c: "In a small house",
+      d: "In the forest"
     },
     correct: "b"
   },
   {
     number: 36,
-    passageId: "text_1",
-    prompt: "Why do you wave your hand and point to the train in the example?",
+    chapter: "Chapter 3: Fantasy Worlds",
+    passageId: "passage_3",
+    prompt: "What was the cat's problem?",
     options: {
-      a: "Because you cannot shout in a noisy place.",
-      b: "Because your friend is angry.",
-      c: "Because you want to take a photo.",
-      d: "Because the train is late."
+      a: "It was very hungry",
+      b: "It lost its way home",
+      c: "It was sick",
+      d: "A witch took its magic crown"
     },
-    correct: "a"
+    correct: "d"
   },
   {
     number: 37,
-    passageId: "text_1",
-    prompt: "According to the text, a frown shows ____.",
+    chapter: "Chapter 3: Fantasy Worlds",
+    passageId: "passage_3",
+    prompt: "How was the problem solved?",
     options: {
-      a: "happiness",
-      b: "good job",
-      c: "friendship",
-      d: "worry or anger"
-    },
-    correct: "d"
-  },
-  {
-    number: 38,
-    passageId: "text_1",
-    prompt: "The word “immediately” in the text is closest in meaning to ____.",
-    options: {
-      a: "slowly",
-      b: "at once",
-      c: "sadly",
-      d: "carefully"
-    },
-    correct: "b"
-  },
-  {
-    number: 39,
-    passageId: "text_2",
-    prompt: "What is the purpose of Text 2?",
-    options: {
-      a: "To sell drinking water",
-      b: "To announce a football match",
-      c: "To ask students to stay at home",
-      d: "To inform students about a river-cleaning activity"
-    },
-    correct: "d"
-  },
-  {
-    number: 40,
-    passageId: "text_2",
-    prompt: "Where will the students meet?",
-    options: {
-      a: "At the river",
-      b: "At the school gate",
-      c: "In the hall",
-      d: "In the library"
-    },
-    correct: "b"
-  },
-  {
-    number: 41,
-    passageId: "text_2",
-    prompt: "What must students bring?",
-    options: {
-      a: "Gloves and a bottle of drinking water",
-      b: "Trash bags and gloves",
-      c: "Plants and a bottle",
-      d: "A camera and a bucket"
-    },
-    correct: "a"
-  },
-  {
-    number: 42,
-    passageId: "text_2",
-    prompt: "The word “polluted” in the text is closest in meaning to ____.",
-    options: {
-      a: "made clean",
-      b: "made cheaper",
-      c: "made bigger",
-      d: "made dirty"
-    },
-    correct: "d"
-  },
-  {
-    number: 43,
-    passageId: "text_3",
-    prompt: "Why is Dani going to help his grandfather in the garden?",
-    options: {
-      a: "Because the garden is very big.",
-      b: "Because he wants to sell flowers.",
-      c: "Because his grandfather is elderly and cannot work too much.",
-      d: "Because his grandfather is a teenager."
+      a: "The witch gave the crown back",
+      b: "The prince fought the witch",
+      c: "Dina took the crown and gave it to the cat",
+      d: "The cat climbed the tower"
     },
     correct: "c"
   },
   {
-    number: 44,
-    passageId: "text_3",
-    prompt: "How will Dani’s family travel to Malang?",
+    number: 38,
+    chapter: "Chapter 3: Fantasy Worlds",
+    passageId: "passage_3",
+    prompt: "What can we learn from the story?",
     options: {
-      a: "By plane",
-      b: "By bus",
-      c: "By car",
-      d: "By train"
+      a: "We should be brave and kind to help others",
+      b: "We should never trust animals",
+      c: "We should stay at home when it rains",
+      d: "We should be afraid of strangers"
+    },
+    correct: "a"
+  },
+  {
+    number: 39,
+    chapter: "Chapter 3: Fantasy Worlds",
+    passageId: "passage_3",
+    prompt: "\"Dina was afraid, but she wanted to help.\" The word \"but\" shows ...",
+    options: {
+      a: "addition",
+      b: "contrast",
+      c: "reason",
+      d: "result"
+    },
+    correct: "b"
+  },
+  {
+    number: 40,
+    chapter: "Chapter 3: Fantasy Worlds",
+    passageId: "passage_3",
+    prompt: "Where and when does the story begin?",
+    options: {
+      a: "In a tower at night",
+      b: "At school in the morning",
+      c: "In a house on a sunny day",
+      d: "Under a tree on a rainy afternoon"
+    },
+    correct: "d"
+  },
+  {
+    number: 41,
+    chapter: "Chapter 3: Fantasy Worlds",
+    prompt: "Dina ___ the stairs quietly and found the crown.",
+    options: {
+      a: "climb",
+      b: "climbs",
+      c: "climbed",
+      d: "climbing"
+    },
+    correct: "c"
+  },
+  {
+    number: 42,
+    chapter: "Chapter 3: Fantasy Worlds",
+    prompt: "The tower ___ very old and dark.",
+    options: {
+      a: "was",
+      b: "were",
+      c: "is",
+      d: "are"
+    },
+    correct: "a"
+  },
+  {
+    number: 43,
+    chapter: "Chapter 3: Fantasy Worlds",
+    prompt: "The children ___ happy when they heard the story.",
+    options: {
+      a: "was",
+      b: "were",
+      c: "is",
+      d: "be"
+    },
+    correct: "b"
+  },
+  {
+    number: 44,
+    chapter: "Chapter 3: Fantasy Worlds",
+    prompt: "Which one is the correct generic structure of a narrative text?",
+    options: {
+      a: "Resolution - Orientation - Complication",
+      b: "Complication - Resolution - Orientation",
+      c: "Orientation - Resolution - Complication",
+      d: "Orientation - Complication - Resolution"
     },
     correct: "d"
   },
   {
     number: 45,
-    passageId: "text_3",
-    prompt: "Which statement is TRUE about Dani?",
+    chapter: "Chapter 3: Fantasy Worlds",
+    prompt: "\"Suddenly, the witch woke up and shouted angrily.\" The word \"suddenly\" is used to show ...",
     options: {
-      a: "He is staying at home next week.",
-      b: "He will take photos of the sea.",
-      c: "His family is visiting his grandparents next week.",
-      d: "He lives with his grandparents."
+      a: "an unexpected event",
+      b: "a habit",
+      c: "a reason",
+      d: "a place"
+    },
+    correct: "a"
+  },
+  {
+    number: 46,
+    chapter: "Chapter 3: Fantasy Worlds",
+    prompt: "\"The cat turned into a handsome prince.\" The word \"handsome\" is closest in meaning to ...",
+    options: {
+      a: "ugly",
+      b: "clever",
+      c: "good-looking",
+      d: "tired"
     },
     correct: "c"
   },
   {
-    number: 46,
-    passageId: "text_3",
-    prompt: "Why does Dani write “What about you?”",
+    number: 47,
+    chapter: "Chapter 3: Fantasy Worlds",
+    prompt: "\"The witch disappeared forever.\" The opposite of \"disappeared\" is ...",
     options: {
-      a: "He is angry with Sinta.",
-      b: "He wants Sinta to visit Malang.",
-      c: "He needs Sinta’s help.",
-      d: "He wants to know Sinta’s holiday plans."
+      a: "vanished",
+      b: "left",
+      c: "hid",
+      d: "appeared"
     },
     correct: "d"
   },
   {
-    number: 47,
-    passageId: "text_4",
-    prompt: "What is the main idea of Text 4?",
+    number: 48,
+    chapter: "Chapter 3: Fantasy Worlds",
+    prompt: "In the folktale of Timun Mas, who chased the girl?",
     options: {
-      a: "Phones are cheaper for teenagers.",
-      b: "Teenagers use phones a lot, and too much screen time can cause problems.",
-      c: "Schools should sell phones.",
-      d: "Teenagers never watch videos."
+      a: "Malin Kundang",
+      b: "Buto Ijo",
+      c: "Sangkuriang",
+      d: "Si Pitung"
     },
     correct: "b"
   },
   {
-    number: 48,
-    passageId: "text_4",
-    prompt: "What do doctors advise young people to do?",
-    options: {
-      a: "Play games before bedtime.",
-      b: "Chat with friends all night.",
-      c: "Put their phones away one hour before bedtime.",
-      d: "Buy new phones every year."
-    },
-    correct: "c"
-  },
-  {
     number: 49,
-    passageId: "text_4",
-    prompt: "Too much screen time can make teenagers ____.",
+    chapter: "Chapter 3: Fantasy Worlds",
+    prompt: "In the folktale of Timun Mas, the salt that she threw turned into a ...",
     options: {
-      a: "tired and less focused at school",
-      b: "happier and more active",
-      c: "taller and stronger",
-      d: "better at sports"
+      a: "sea",
+      b: "bamboo forest",
+      c: "cucumber field",
+      d: "volcano"
     },
     correct: "a"
   },
   {
     number: 50,
-    passageId: "text_4",
-    prompt: "Why are some schools starting phone-free lessons?",
+    chapter: "Chapter 3: Fantasy Worlds",
+    prompt: "Which phrase is commonly used to begin a fantasy story or folktale?",
     options: {
-      a: "Because phones are too expensive.",
-      b: "So that students can talk to each other directly.",
-      c: "Because teachers want to play games.",
-      d: "Because students are too tired to study."
+      a: "In conclusion",
+      b: "First of all",
+      c: "Once upon a time",
+      d: "As a result"
     },
-    correct: "b"
+    correct: "c"
   }
 ];

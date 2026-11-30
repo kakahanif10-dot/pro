@@ -13,12 +13,13 @@ class ExamQuestionBankTest {
     fun bankContainsExactly50QuestionsAndAllPassages() {
         assertEquals(50, ExamQuestionBank.questions.size)
         assertEquals((1..50).toList(), ExamQuestionBank.questions.map { it.number })
-        assertEquals(4, ExamQuestionBank.passages.size)
+        assertEquals(3, ExamQuestionBank.passages.size)
+        val passageQuestionNumbers = (1..7) + (17..22) + (34..40)
         ExamQuestionBank.questions.forEach { q ->
             assertEquals(4, q.options.size)
             assertTrue(q.prompt.isNotBlank())
             assertTrue(q.explanation.isNotBlank())
-            if (q.number in 35..50) {
+            if (q.number in passageQuestionNumbers) {
                 assertNotNull("Question ${q.number} must reference a passage", q.passageId)
                 assertNotNull(ExamQuestionBank.passages[q.passageId])
             }
@@ -28,11 +29,11 @@ class ExamQuestionBankTest {
     @Test
     fun answerKeyMatchesPdfExactly() {
         val expectedPdfKeys = listOf(
-            "a", "c", "a", "b", "d", "b", "a", "c", "a", "d",
-            "a", "d", "c", "b", "d", "c", "d", "a", "c", "a",
-            "c", "d", "b", "c", "a", "c", "d", "a", "d", "a",
-            "d", "c", "d", "a", "b", "a", "d", "b", "d", "b",
-            "a", "d", "c", "d", "c", "d", "b", "c", "a", "b"
+            "b", "d", "a", "c", "b", "a", "d", "c", "b", "a",
+            "c", "d", "a", "b", "c", "d", "b", "a", "c", "d",
+            "a", "b", "d", "c", "a", "b", "c", "d", "a", "c",
+            "b", "d", "a", "c", "b", "d", "c", "a", "b", "d",
+            "c", "a", "b", "d", "a", "c", "d", "b", "a", "c"
         )
         assertEquals(50, expectedPdfKeys.size)
         ExamQuestionBank.questions.forEachIndexed { index, question ->

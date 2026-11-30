@@ -1,7 +1,7 @@
-# UAS Inggris X — Vercel Mobile Web PWA
+# UAS Inggris IX — Vercel Mobile Web PWA
 
-Aplikasi web mobile (Android & iOS PWA) untuk siswa **Ujian Akhir Semester (UAS) Ganjil Bahasa Inggris Kelas X (50 Soal Pilihan Ganda)** dengan tampilan *Colourful White* yang cerah dan ramah siswa — langsung pakai tanpa perlu masuk akun Google:
-- 50 soal dan 4 teks bacaan (Text 1–4) identik dengan PDF resmi.
+Aplikasi web mobile (Android & iOS PWA) untuk siswa **Ujian Akhir Semester (UAS) Ganjil Bahasa Inggris Kelas IX — SMPIT Bina Salam (50 Soal Pilihan Ganda)** dengan tampilan *Colourful White* yang cerah dan ramah siswa — langsung pakai tanpa perlu masuk akun Google:
+- 50 soal (Chapter 1 Exploring Fauna of Indonesia, Chapter 2 Taking Trips, Chapter 3 Journey to Fantasy Worlds) dan 3 teks bacaan identik dengan dokumen resmi.
 - Perhitungan skor otomatis (`jumlah jawaban benar × 2`, maksimal 100) serta rekap pilihan jawaban siswa setelah selesai mengerjakan (tanpa menampilkan kunci jawaban maupun pembahasan).
 - **Penyimpanan Cache Browser & Mode Offline Penuh** melalui Service Worker (`sw.js`) dan `localStorage` sehingga progres ujian, timer, dan riwayat skor tersimpan otomatis di browser perangkat meski tanpa koneksi internet.
 

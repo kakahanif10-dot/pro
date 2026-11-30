@@ -160,7 +160,7 @@ fun ExamCoverScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Ruang Ujian Siswa • Offline Ready",
+                                text = "SMPIT Bina Salam • Offline Ready",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -221,7 +221,7 @@ fun ExamCoverScreen(
                                     color = IndigoContainer
                                 ) {
                                     Text(
-                                        text = "KELAS X / FASE E • SEMESTER GANJIL",
+                                        text = "KELAS IX / FASE D • SEMESTER GANJIL",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = OnIndigoContainer,
@@ -243,7 +243,7 @@ fun ExamCoverScreen(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Tahun Pelajaran 2026/2027 • Kerjakan dengan tenang dan teliti. Progres tersimpan otomatis di perangkatmu.",
+                                    text = "SMPIT Bina Salam • Tahun Ajaran 2026/2027 • Kerjakan dengan tenang dan teliti. Progres tersimpan otomatis di perangkatmu.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -327,7 +327,7 @@ fun ExamCoverScreen(
                                 value = activeExam.studentNumber,
                                 onValueChange = onUpdateNumber,
                                 label = { Text("No. Absen / Kelas (Opsional)") },
-                                placeholder = { Text("Contoh: 14 / X-E2") },
+                                placeholder = { Text("Contoh: 14 / IX-A") },
                                 leadingIcon = {
                                     Icon(Icons.Rounded.Badge, contentDescription = null)
                                 },
@@ -813,7 +813,7 @@ private fun AttemptHistoryCard(
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = attempt.studentName.ifBlank { "Siswa Kelas X" },
+                    text = attempt.studentName.ifBlank { "Siswa Kelas IX" },
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

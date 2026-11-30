@@ -32,8 +32,8 @@ class LocalPreferencesRepository(context: Context) {
         val TEXT_SCALE = floatPreferencesKey("text_scale")
         val SHOW_TIMER = booleanPreferencesKey("show_timer")
         val DARK_THEME = booleanPreferencesKey("dark_theme")
-        val PROGRESS_JSON = stringPreferencesKey("student_progress_json")
-        val ATTEMPTS_JSON = stringPreferencesKey("student_attempts_json")
+        val PROGRESS_JSON = stringPreferencesKey("student_progress_ix_json")
+        val ATTEMPTS_JSON = stringPreferencesKey("student_attempts_ix_json")
     }
 
     val preferences: Flow<ExamPreferences> = appContext.settingsDataStore.data.map { prefs ->
@@ -170,7 +170,7 @@ class LocalPreferencesRepository(context: Context) {
                     add(
                         ExamAttempt(
                             id = obj.optString("id", "att_$i"),
-                            studentName = obj.optString("studentName", "Siswa Kelas X"),
+                            studentName = obj.optString("studentName", "Siswa Kelas IX"),
                             studentNumber = obj.optString("studentNumber", ""),
                             answers = answers,
                             correctCount = obj.optLong("correctCount", 0L),

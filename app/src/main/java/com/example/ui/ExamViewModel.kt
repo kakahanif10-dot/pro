@@ -228,7 +228,7 @@ class ExamViewModel(
         val score = ExamQuestionBank.calculateScore(correctCount)
         val durationSeconds = (ExamProgress.TOTAL_EXAM_SECONDS - snapshot.remainingSeconds)
             .coerceAtLeast(0L)
-        val safeName = snapshot.studentName.trim().ifBlank { "Siswa Kelas X" }.take(80)
+        val safeName = snapshot.studentName.trim().ifBlank { "Siswa Kelas IX" }.take(80)
         val safeNumber = snapshot.studentNumber.trim().take(30)
         val attemptId = "att_${System.currentTimeMillis()}"
 

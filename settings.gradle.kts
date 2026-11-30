@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "UAS Inggris X"
+rootProject.name = "UAS Inggris IX"
 
 include(":app")

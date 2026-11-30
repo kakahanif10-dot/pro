@@ -7,669 +7,669 @@ import com.example.model.QuestionPassage
 object ExamQuestionBank {
 
     val generalInstructions: List<String> = listOf(
-        "Berdoalah sebelum mengerjakan soal dan tulis nama serta nomor absen pada lembar jawaban.",
-        "Pilih satu jawaban yang paling tepat (a, b, c, atau d) dengan menyilang atau menghitamkan lembar jawaban.",
-        "Kerjakan soal yang kamu anggap mudah terlebih dahulu.",
-        "Periksa kembali jawabanmu sebelum dikumpulkan. Setiap jawaban benar bernilai 2 poin."
+        "Pilih satu jawaban yang paling tepat (A, B, C, atau D) pada tiap nomor.",
+        "Cakupan materi: Chapter 1 Exploring Fauna of Indonesia (1–16), Chapter 2 Taking Trips (17–33), dan Chapter 3 Journey to Fantasy Worlds (34–50).",
+        "Bacalah teks bacaan dengan teliti untuk menjawab soal nomor 1–7, 17–22, dan 34–40.",
+        "Alokasi waktu 90 menit; jika waktu habis, timer berwarna merah dan terus berjalan. Setiap jawaban benar bernilai 2 poin (skor maksimal 100)."
     )
 
     val passages: Map<String, QuestionPassage> = mapOf(
-        "text_1" to QuestionPassage(
-            id = "text_1",
-            title = "Text 1",
-            instruction = "Read Text 1 for questions 35–38.",
-            body = "Imagine you are in a noisy train station and your friend is on the other side of the platform. You cannot shout, so you wave your hand and point to the train. Your friend understands immediately. This is nonverbal communication: sending messages without words. We use our faces, hands, and bodies every day. A smile shows happiness, a frown shows worry or anger, and a thumbs-up means “good job” in many countries. However, not all gestures have the same meaning everywhere. For example, the “OK” sign is friendly in many places but rude in a few countries. This is why travellers should learn a little about local gestures before they visit."
+        "passage_1" to QuestionPassage(
+            id = "passage_1",
+            title = "The Komodo Dragon",
+            instruction = "Bacalah teks berikut untuk menjawab soal nomor 1 sampai 7.",
+            header = "The Komodo Dragon",
+            body = "The Komodo dragon is the largest living lizard in the world. It lives on Komodo Island, Rinca Island, and Flores in Indonesia. An adult Komodo dragon can grow up to three meters long and weigh about seventy kilograms. It has a long tail, strong legs, and sharp claws. The Komodo dragon eats deer, birds, and eggs. It can run fast, but only for a short distance. Because their number is decreasing, the Indonesian government protects them in Komodo National Park."
         ),
-        "text_2" to QuestionPassage(
-            id = "text_2",
-            title = "Text 2",
-            instruction = "Read Text 2 for questions 39–42.",
-            header = "ANNOUNCEMENT",
-            body = "SMAN 1 Harapan will hold a “Clean River Day” on Saturday, 12 December, at 7 a.m. All Grade X students are going to meet at the school gate. Students should wear sports uniforms and bring gloves and a bottle of drinking water. The school will provide trash bags. Because the river is polluted by plastic waste, this activity aims to protect the environment. Students who want to join must register with their class leader before Wednesday."
+        "passage_2" to QuestionPassage(
+            id = "passage_2",
+            title = "My Trip to Labuan Bajo",
+            instruction = "Bacalah teks berikut untuk menjawab soal nomor 17 sampai 22.",
+            header = "My Trip to Labuan Bajo",
+            body = "Last holiday, my family and I went to Labuan Bajo in East Nusa Tenggara. We left Jakarta at 6 a.m. and arrived in the late morning. First, we checked in at a small hotel near the harbor. After that, we took a boat to Padar Island. We hiked to the top and saw a beautiful view of three bays with different colors. Then, we went to Pink Beach and swam there. Finally, we watched Komodo dragons on Komodo Island. I was so happy and proud of Indonesia. It was an unforgettable trip."
         ),
-        "text_3" to QuestionPassage(
-            id = "text_3",
-            title = "Text 3",
-            instruction = "Read Text 3 for questions 43–46.",
-            body = "Hi Sinta,\nHow are you? I’m writing to tell you about my plans for the holiday. Next week, my family is visiting my grandparents in Malang. We’ve bought the train tickets already. I’m going to help my grandfather in his small garden because he is 70 years old and cannot work too much. I think I will also take many photos of the mountains. What about you? Are you doing anything special?\nWrite back soon!\nBest wishes,\nDani"
-        ),
-        "text_4" to QuestionPassage(
-            id = "text_4",
-            title = "Text 4",
-            instruction = "Read Text 4 for questions 47–50.",
-            body = "Many teenagers spend more than four hours a day on their phones. Some of them are chatting with friends, while others are watching videos or playing games. Experts say that phones are useful, but too much screen time can make teenagers tired and less focused at school. Therefore, doctors advise young people to put their phones away one hour before bedtime. Some schools are also starting phone-free lessons so that students can talk to each other face to face."
+        "passage_3" to QuestionPassage(
+            id = "passage_3",
+            title = "Dina and the Talking Cat",
+            instruction = "Bacalah teks berikut untuk menjawab soal nomor 34 sampai 40.",
+            header = "Dina and the Talking Cat",
+            body = "One rainy afternoon, Dina found a small cat under a tree. To her surprise, the cat could talk. \"Please help me,\" said the cat. \"A witch took my magic crown and hid it in the old tower.\" Dina was afraid, but she wanted to help. She climbed the stairs quietly while the witch was sleeping. She found the crown in a wooden box and took it. Suddenly, the witch woke up and shouted angrily. Dina ran as fast as she could and gave the crown to the cat. The cat turned into a handsome prince, and the witch disappeared forever. Dina learned that being brave and kind can solve problems."
         )
     )
 
     val questions: List<ExamQuestion> = listOf(
         ExamQuestion(
             number = 1,
-            prompt = "My father ____ the news every morning.",
+            prompt = "What is the text mainly about?",
             options = mapOf(
-                OptionKey.A to "watches",
-                OptionKey.B to "watch",
-                OptionKey.C to "is watching",
-                OptionKey.D to "watching"
+                OptionKey.A to "Komodo National Park",
+                OptionKey.B to "The Komodo dragon",
+                OptionKey.C to "Deer in Flores",
+                OptionKey.D to "Lizards in Java"
             ),
-            correctAnswer = OptionKey.A,
-            explanation = "“Every morning” menandakan kebiasaan, jadi present simple. Subjek my father (he) memakai verb + es: watches."
+            correctAnswer = OptionKey.B,
+            explanation = "Dari kalimat pertama sampai terakhir, teks membahas Komodo dragon: ukuran, tempat tinggal, makanan, dan perlindungannya.",
+            passageId = "passage_1"
         ),
         ExamQuestion(
             number = 2,
-            prompt = "Be quiet! The baby ____.",
+            prompt = "Where does the Komodo dragon live?",
             options = mapOf(
-                OptionKey.A to "sleeps",
-                OptionKey.B to "sleep",
-                OptionKey.C to "is sleeping",
-                OptionKey.D to "slept"
+                OptionKey.A to "In Java, Bali, and Sumatra",
+                OptionKey.B to "In Sulawesi, Papua, and Borneo",
+                OptionKey.C to "In Lombok, Sumba, and Timor",
+                OptionKey.D to "On Komodo Island, Rinca Island, and Flores"
             ),
-            correctAnswer = OptionKey.C,
-            explanation = "“Be quiet!” menandakan kejadian yang sedang berlangsung, jadi present continuous: is sleeping."
+            correctAnswer = OptionKey.D,
+            explanation = "Lihat kalimat kedua: It lives on Komodo Island, Rinca Island, and Flores.",
+            passageId = "passage_1"
         ),
         ExamQuestion(
             number = 3,
-            prompt = "____ you ____ English on Saturdays?",
+            prompt = "\"An adult Komodo dragon can grow up to three meters long.\" The word \"adult\" is closest in meaning to ...",
             options = mapOf(
-                OptionKey.A to "Do / study",
-                OptionKey.B to "Does / study",
-                OptionKey.C to "Are / studying",
-                OptionKey.D to "Do / studies"
+                OptionKey.A to "fully grown",
+                OptionKey.B to "baby",
+                OptionKey.C to "weak",
+                OptionKey.D to "young"
             ),
             correctAnswer = OptionKey.A,
-            explanation = "“On Saturdays” adalah kebiasaan. Pertanyaan present simple untuk you memakai Do, lalu verb dasar: Do you study."
+            explanation = "Adult artinya dewasa, yaitu sudah tumbuh penuh (fully grown).",
+            passageId = "passage_1"
         ),
         ExamQuestion(
             number = 4,
-            prompt = "Rina ____ her homework at the moment.",
+            prompt = "Which food is NOT eaten by the Komodo dragon according to the text?",
             options = mapOf(
-                OptionKey.A to "doesn’t do",
-                OptionKey.B to "isn’t doing",
-                OptionKey.C to "don’t doing",
-                OptionKey.D to "not doing"
+                OptionKey.A to "Deer",
+                OptionKey.B to "Birds",
+                OptionKey.C to "Grass",
+                OptionKey.D to "Eggs"
             ),
-            correctAnswer = OptionKey.B,
-            explanation = "“At the moment” = sekarang, jadi present continuous negatif: is not (isn’t) + V-ing."
+            correctAnswer = OptionKey.C,
+            explanation = "Teks menyebut deer, birds, and eggs. Rumput (grass) tidak disebut.",
+            passageId = "passage_1"
         ),
         ExamQuestion(
             number = 5,
-            prompt = "I ____ the answer to this question.",
+            prompt = "Why does the Indonesian government protect the Komodo dragon?",
             options = mapOf(
-                OptionKey.A to "am knowing",
-                OptionKey.B to "knowing",
-                OptionKey.C to "knows",
-                OptionKey.D to "know"
+                OptionKey.A to "Because they run fast",
+                OptionKey.B to "Because their number is decreasing",
+                OptionKey.C to "Because they live on islands",
+                OptionKey.D to "Because they eat deer"
             ),
-            correctAnswer = OptionKey.D,
-            explanation = "Know adalah stative verb sehingga tidak dipakai dengan -ing. Subjek I memakai know."
+            correctAnswer = OptionKey.B,
+            explanation = "Kalimat terakhir: Because their number is decreasing, the Indonesian government protects them.",
+            passageId = "passage_1"
         ),
         ExamQuestion(
             number = 6,
-            prompt = "The sun ____ in the east.",
+            prompt = "\"It has a long tail, strong legs, and sharp claws.\" This sentence describes the Komodo dragon's ...",
             options = mapOf(
-                OptionKey.A to "rise",
-                OptionKey.B to "rises",
-                OptionKey.C to "is rising",
-                OptionKey.D to "rose"
+                OptionKey.A to "physical appearance",
+                OptionKey.B to "habitat",
+                OptionKey.C to "daily activity",
+                OptionKey.D to "favorite food"
             ),
-            correctAnswer = OptionKey.B,
-            explanation = "Fakta umum memakai present simple. Subjek the sun (it) memakai verb + s: rises."
+            correctAnswer = OptionKey.A,
+            explanation = "Ekor, kaki, dan cakar adalah bagian tubuh yang menjelaskan ciri fisik (physical appearance).",
+            passageId = "passage_1"
         ),
         ExamQuestion(
             number = 7,
-            prompt = "Which sentence uses the present continuous for a temporary situation?",
+            prompt = "\"It can run fast, but only for a short distance.\" The word \"It\" refers to ...",
             options = mapOf(
-                OptionKey.A to "She is working at her uncle’s shop this month.",
-                OptionKey.B to "She works in a bank.",
-                OptionKey.C to "She works hard every day.",
-                OptionKey.D to "She works from Monday to Friday."
+                OptionKey.A to "Komodo Island",
+                OptionKey.B to "the deer",
+                OptionKey.C to "the government",
+                OptionKey.D to "the Komodo dragon"
             ),
-            correctAnswer = OptionKey.A,
-            explanation = "“This month” menunjukkan keadaan sementara, jadi present continuous (is working). Pilihan lain adalah kebiasaan."
+            correctAnswer = OptionKey.D,
+            explanation = "Kata ganti it mengacu pada hewan yang dibahas di kalimat sebelumnya: the Komodo dragon.",
+            passageId = "passage_1"
         ),
         ExamQuestion(
             number = 8,
-            prompt = "Choose the correct sentence.",
+            prompt = "The orangutan ___ in the rainforests of Kalimantan and Sumatra.",
             options = mapOf(
-                OptionKey.A to "He don’t play the guitar.",
-                OptionKey.B to "He doesn’t plays the guitar.",
-                OptionKey.C to "He doesn’t play the guitar.",
-                OptionKey.D to "He not play the guitar."
+                OptionKey.A to "live",
+                OptionKey.B to "living",
+                OptionKey.C to "lives",
+                OptionKey.D to "lived"
             ),
             correctAnswer = OptionKey.C,
-            explanation = "Subjek he memakai doesn’t, dan setelah doesn’t verb kembali ke bentuk dasar (play)."
+            explanation = "Fakta umum memakai simple present. Subjek tunggal the orangutan memakai verb + s: lives."
         ),
         ExamQuestion(
             number = 9,
-            prompt = "You are Dika’s classmate, ____?",
+            prompt = "An elephant is ___ than a cat.",
             options = mapOf(
-                OptionKey.A to "aren’t you",
-                OptionKey.B to "are you",
-                OptionKey.C to "don’t you",
-                OptionKey.D to "isn’t he"
+                OptionKey.A to "big",
+                OptionKey.B to "bigger",
+                OptionKey.C to "biggest",
+                OptionKey.D to "more big"
             ),
-            correctAnswer = OptionKey.A,
-            explanation = "Kalimat positif dengan are, tag negatif: aren’t you."
+            correctAnswer = OptionKey.B,
+            explanation = "Ada kata than untuk perbandingan 2 hal (comparative). Big menjadi bigger."
         ),
         ExamQuestion(
             number = 10,
-            prompt = "She doesn’t live near here, ____?",
+            prompt = "The Javan rhino is one of ___ animals in the world.",
             options = mapOf(
-                OptionKey.A to "doesn’t she",
-                OptionKey.B to "is she",
-                OptionKey.C to "do she",
-                OptionKey.D to "does she"
+                OptionKey.A to "the rarest",
+                OptionKey.B to "rare",
+                OptionKey.C to "rarer",
+                OptionKey.D to "more rare"
             ),
-            correctAnswer = OptionKey.D,
-            explanation = "Kalimat negatif, tag positif dengan auxiliary yang sama: does she."
+            correctAnswer = OptionKey.A,
+            explanation = "Pola one of the + superlative. Rare menjadi the rarest."
         ),
         ExamQuestion(
             number = 11,
-            prompt = "The students were late, ____?",
+            prompt = "Which word means \"in danger of disappearing from the earth\"?",
             options = mapOf(
-                OptionKey.A to "weren’t they",
-                OptionKey.B to "were they",
-                OptionKey.C to "didn’t they",
-                OptionKey.D to "wasn’t they"
+                OptionKey.A to "Domestic",
+                OptionKey.B to "Harmless",
+                OptionKey.C to "Endangered",
+                OptionKey.D to "Wild"
             ),
-            correctAnswer = OptionKey.A,
-            explanation = "Kalimat positif past dengan were, tag negatif: weren’t they. The students diganti they."
+            correctAnswer = OptionKey.C,
+            explanation = "Endangered berarti terancam punah."
         ),
         ExamQuestion(
             number = 12,
-            prompt = "Your uncle works in a hospital, ____?",
+            prompt = "A place where an animal lives naturally is called its ...",
             options = mapOf(
-                OptionKey.A to "isn’t he",
-                OptionKey.B to "does he",
-                OptionKey.C to "don’t he",
-                OptionKey.D to "doesn’t he"
+                OptionKey.A to "diet",
+                OptionKey.B to "predator",
+                OptionKey.C to "skin",
+                OptionKey.D to "habitat"
             ),
             correctAnswer = OptionKey.D,
-            explanation = "Present simple tanpa auxiliary, subjek your uncle = he, jadi tag negatif: doesn’t he."
+            explanation = "Habitat adalah tempat hidup alami hewan."
         ),
         ExamQuestion(
             number = 13,
-            prompt = "Let’s finish the task now, ____?",
+            prompt = "The Cenderawasih from Papua is also known as the Bird of ...",
             options = mapOf(
-                OptionKey.A to "will we",
-                OptionKey.B to "don’t we",
-                OptionKey.C to "shall we",
-                OptionKey.D to "do we"
+                OptionKey.A to "Paradise",
+                OptionKey.B to "Prey",
+                OptionKey.C to "Night",
+                OptionKey.D to "Peace"
             ),
-            correctAnswer = OptionKey.C,
-            explanation = "Ajakan Let’s selalu memakai tag shall we."
+            correctAnswer = OptionKey.A,
+            explanation = "Cenderawasih dikenal sebagai Bird of Paradise."
         ),
         ExamQuestion(
             number = 14,
-            prompt = "They can’t swim, ____?",
+            prompt = "In a descriptive text about an animal, the part that introduces the animal (what it is and where it lives) is called ...",
             options = mapOf(
-                OptionKey.A to "can’t they",
-                OptionKey.B to "can they",
-                OptionKey.C to "do they",
-                OptionKey.D to "are they"
+                OptionKey.A to "complication",
+                OptionKey.B to "identification",
+                OptionKey.C to "resolution",
+                OptionKey.D to "reorientation"
             ),
             correctAnswer = OptionKey.B,
-            explanation = "Kalimat negatif dengan modal can’t, tag positif: can they."
+            explanation = "Struktur teks deskriptif terdiri dari identification dan description."
         ),
         ExamQuestion(
             number = 15,
-            prompt = "Everybody enjoys music, ____?",
+            prompt = "We ___ protect endangered animals so that they will not become extinct.",
             options = mapOf(
-                OptionKey.A to "doesn’t he",
-                OptionKey.B to "isn’t it",
-                OptionKey.C to "do they",
-                OptionKey.D to "don’t they"
+                OptionKey.A to "should to",
+                OptionKey.B to "shoulds",
+                OptionKey.C to "should",
+                OptionKey.D to "are should"
             ),
-            correctAnswer = OptionKey.D,
-            explanation = "Everybody memakai pronoun they pada tag, kalimat positif sehingga tag negatif: don’t they."
+            correctAnswer = OptionKey.C,
+            explanation = "Setelah modal should langsung diikuti kata kerja dasar (protect)."
         ),
         ExamQuestion(
             number = 16,
-            prompt = "There are many students in the hall, ____?",
+            prompt = "Sumatran tigers are almost extinct because of illegal hunting and ___.",
             options = mapOf(
-                OptionKey.A to "are there",
-                OptionKey.B to "aren’t they",
-                OptionKey.C to "aren’t there",
-                OptionKey.D to "don’t there"
+                OptionKey.A to "vaccination",
+                OptionKey.B to "celebration",
+                OptionKey.C to "decoration",
+                OptionKey.D to "deforestation"
             ),
-            correctAnswer = OptionKey.C,
-            explanation = "Pada kalimat there are, kata there dipakai lagi pada tag. Positif, tag negatif: aren’t there."
+            correctAnswer = OptionKey.D,
+            explanation = "Deforestation berarti penebangan hutan yang mengancam habitat harimau."
         ),
         ExamQuestion(
             number = 17,
-            prompt = "A child between one and three years old who has just learned to walk is called a ____.",
+            prompt = "What is the text mainly about?",
             options = mapOf(
-                OptionKey.A to "baby",
-                OptionKey.B to "teenager",
-                OptionKey.C to "pensioner",
-                OptionKey.D to "toddler"
+                OptionKey.A to "How to travel to Komodo Island",
+                OptionKey.B to "The writer's personal experience on a trip to Labuan Bajo",
+                OptionKey.C to "A hotel in Labuan Bajo",
+                OptionKey.D to "A description of Pink Beach"
             ),
-            correctAnswer = OptionKey.D,
-            explanation = "Toddler adalah balita yang baru belajar berjalan, sekitar 1–3 tahun."
+            correctAnswer = OptionKey.B,
+            explanation = "Teks recount ini menceritakan pengalaman pribadi penulis berlibur ke Labuan Bajo.",
+            passageId = "passage_2"
         ),
         ExamQuestion(
             number = 18,
-            prompt = "“Mrs. Lina is in her early thirties.” She is about ____ years old.",
+            prompt = "When did the writer go to Labuan Bajo?",
             options = mapOf(
-                OptionKey.A to "31",
-                OptionKey.B to "26",
-                OptionKey.C to "38",
-                OptionKey.D to "45"
+                OptionKey.A to "Last holiday",
+                OptionKey.B to "Next holiday",
+                OptionKey.C to "Every holiday",
+                OptionKey.D to "Tomorrow"
             ),
             correctAnswer = OptionKey.A,
-            explanation = "Early thirties berarti awal usia 30-an, sekitar 30–33 tahun."
+            explanation = "Kalimat pertama: Last holiday, my family and I went to Labuan Bajo.",
+            passageId = "passage_2"
         ),
         ExamQuestion(
             number = 19,
-            prompt = "Which list is in the correct order from youngest to oldest?",
+            prompt = "What did the writer do after checking in at the hotel?",
             options = mapOf(
-                OptionKey.A to "teenager, toddler, middle-aged, elderly",
-                OptionKey.B to "elderly, middle-aged, teenager, toddler",
-                OptionKey.C to "toddler, teenager, middle-aged, elderly",
-                OptionKey.D to "toddler, middle-aged, teenager, elderly"
+                OptionKey.A to "They swam at Pink Beach",
+                OptionKey.B to "They watched Komodo dragons",
+                OptionKey.C to "They took a boat to Padar Island",
+                OptionKey.D to "They went back to Jakarta"
             ),
             correctAnswer = OptionKey.C,
-            explanation = "Urutan hidup: toddler (balita), teenager (remaja), middle-aged (paruh baya), elderly (lansia)."
+            explanation = "First, we checked in at a small hotel. After that, we took a boat to Padar Island.",
+            passageId = "passage_2"
         ),
         ExamQuestion(
             number = 20,
-            prompt = "A person who has stopped working because of age is a ____.",
+            prompt = "Which activity did the writer do last?",
             options = mapOf(
-                OptionKey.A to "pensioner",
-                OptionKey.B to "toddler",
-                OptionKey.C to "teenager",
-                OptionKey.D to "child"
+                OptionKey.A to "Hiking on Padar Island",
+                OptionKey.B to "Swimming at Pink Beach",
+                OptionKey.C to "Checking in at the hotel",
+                OptionKey.D to "Watching Komodo dragons"
             ),
-            correctAnswer = OptionKey.A,
-            explanation = "Pensioner adalah pensiunan, yaitu orang yang sudah berhenti bekerja karena usia."
+            correctAnswer = OptionKey.D,
+            explanation = "Kata Finally menandai kegiatan terakhir: Finally, we watched Komodo dragons on Komodo Island.",
+            passageId = "passage_2"
         ),
         ExamQuestion(
             number = 21,
-            prompt = "Which activity is a main cause of deforestation?",
+            prompt = "\"Finally, we watched Komodo dragons.\" The word \"finally\" is used to show ...",
             options = mapOf(
-                OptionKey.A to "Planting trees in the city",
-                OptionKey.B to "Recycling old paper",
-                OptionKey.C to "Cutting down forests to make farms and roads",
-                OptionKey.D to "Using solar panels"
+                OptionKey.A to "the last event",
+                OptionKey.B to "the first event",
+                OptionKey.C to "a reason",
+                OptionKey.D to "a contrast"
             ),
-            correctAnswer = OptionKey.C,
-            explanation = "Deforestation adalah penggundulan hutan, disebabkan antara lain penebangan hutan untuk lahan dan jalan."
+            correctAnswer = OptionKey.A,
+            explanation = "Finally dipakai untuk menunjukkan kejadian paling akhir.",
+            passageId = "passage_2"
         ),
         ExamQuestion(
             number = 22,
-            prompt = "The government asks people to ____ plastic bags because they take hundreds of years to break down.",
+            prompt = "How did the writer feel about the trip?",
             options = mapOf(
-                OptionKey.A to "increase",
-                OptionKey.B to "pollute",
-                OptionKey.C to "waste",
-                OptionKey.D to "reduce"
+                OptionKey.A to "Bored and tired",
+                OptionKey.B to "Happy and proud",
+                OptionKey.C to "Angry and sad",
+                OptionKey.D to "Afraid and worried"
             ),
-            correctAnswer = OptionKey.D,
-            explanation = "Untuk melindungi lingkungan, kita mengurangi (reduce) pemakaian kantong plastik."
+            correctAnswer = OptionKey.B,
+            explanation = "Penulis menulis: I was so happy and proud of Indonesia.",
+            passageId = "passage_2"
         ),
         ExamQuestion(
             number = 23,
-            prompt = "Solar and wind power are examples of ____ energy.",
+            prompt = "Last week, my class ___ to a national park.",
             options = mapOf(
-                OptionKey.A to "fossil",
-                OptionKey.B to "renewable",
-                OptionKey.C to "extinct",
-                OptionKey.D to "polluted"
+                OptionKey.A to "go",
+                OptionKey.B to "goes",
+                OptionKey.C to "going",
+                OptionKey.D to "went"
             ),
-            correctAnswer = OptionKey.B,
-            explanation = "Renewable energy adalah energi terbarukan seperti tenaga surya dan angin. Fossil fuels tidak terbarukan."
+            correctAnswer = OptionKey.D,
+            explanation = "Last week menandakan lampau (simple past). Bentuk V2 dari go adalah went."
         ),
         ExamQuestion(
             number = 24,
-            prompt = "If an animal is ____, there are no more of its kind alive.",
+            prompt = "What is the past form of the verb \"see\"?",
             options = mapOf(
-                OptionKey.A to "endangered",
-                OptionKey.B to "recycled",
-                OptionKey.C to "extinct",
-                OptionKey.D to "renewable"
+                OptionKey.A to "seen",
+                OptionKey.B to "seed",
+                OptionKey.C to "saw",
+                OptionKey.D to "sees"
             ),
             correctAnswer = OptionKey.C,
-            explanation = "Extinct berarti sudah punah. Endangered berarti terancam punah tetapi masih ada."
+            explanation = "Bentuk lampau (V2) dari see adalah saw."
         ),
         ExamQuestion(
             number = 25,
-            prompt = "Which activity helps save energy?",
+            prompt = "We ___ at the hotel at 3 p.m. yesterday.",
             options = mapOf(
-                OptionKey.A to "Turning off unused lights",
-                OptionKey.B to "Leaving the TV on all day",
-                OptionKey.C to "Using the air conditioner with the window open",
-                OptionKey.D to "Leaving the fan on in an empty room"
+                OptionKey.A to "arrived",
+                OptionKey.B to "arrive",
+                OptionKey.C to "arrives",
+                OptionKey.D to "arriving"
             ),
             correctAnswer = OptionKey.A,
-            explanation = "Mematikan lampu yang tidak dipakai menghemat energi. Tiga pilihan lain memboroskan energi."
+            explanation = "Yesterday menandakan simple past. Arrive adalah regular verb -> arrived."
         ),
         ExamQuestion(
             number = 26,
-            prompt = "What does “global warming” mean?",
+            prompt = "I ___ swim in the sea because the water was cold.",
             options = mapOf(
-                OptionKey.A to "The Earth is becoming colder every year.",
-                OptionKey.B to "There are more forests than before.",
-                OptionKey.C to "The Earth’s temperature is slowly rising.",
-                OptionKey.D to "Rivers are becoming cleaner."
+                OptionKey.A to "don't",
+                OptionKey.B to "didn't",
+                OptionKey.C to "wasn't",
+                OptionKey.D to "not"
             ),
-            correctAnswer = OptionKey.C,
-            explanation = "Global warming adalah pemanasan global, yaitu suhu bumi yang perlahan naik."
+            correctAnswer = OptionKey.B,
+            explanation = "Kalimat negatif simple past dengan kata kerja dasar swim menggunakan didn't."
         ),
         ExamQuestion(
             number = 27,
-            prompt = "A: I forgot my pen. B: Don’t worry. I ____ you mine.",
+            prompt = "___ you enjoy the trip yesterday?",
             options = mapOf(
-                OptionKey.A to "lent",
-                OptionKey.B to "am lending",
-                OptionKey.C to "lend",
-                OptionKey.D to "will lend"
+                OptionKey.A to "Do",
+                OptionKey.B to "Does",
+                OptionKey.C to "Did",
+                OptionKey.D to "Are"
             ),
-            correctAnswer = OptionKey.D,
-            explanation = "Tawaran atau keputusan spontan saat berbicara memakai will + verb dasar."
+            correctAnswer = OptionKey.C,
+            explanation = "Kalimat tanya simple past diawali Did + S + V1."
         ),
         ExamQuestion(
             number = 28,
-            prompt = "My class ____ on a school trip to Bandung next Friday. The bus is already booked.",
+            prompt = "Choose the best connectors: \"___, we packed our bags. ___, we took a taxi to the airport.\"",
             options = mapOf(
-                OptionKey.A to "is going",
-                OptionKey.B to "went",
-                OptionKey.C to "go",
-                OptionKey.D to "has gone"
+                OptionKey.A to "Finally, First",
+                OptionKey.B to "After that, First",
+                OptionKey.C to "Finally, Then",
+                OptionKey.D to "First, After that"
             ),
-            correctAnswer = OptionKey.A,
-            explanation = "Rencana yang sudah diatur (bus sudah dipesan) memakai present continuous: is going."
+            correctAnswer = OptionKey.D,
+            explanation = "Urutan awal memakai First, lalu dilanjutkan After that."
         ),
         ExamQuestion(
             number = 29,
-            prompt = "Look at that car! It ____ into the tree!",
+            prompt = "Which time expression is used with the simple past?",
             options = mapOf(
-                OptionKey.A to "will crashing",
-                OptionKey.B to "crashes",
-                OptionKey.C to "crashed",
-                OptionKey.D to "is going to crash"
+                OptionKey.A to "Last month",
+                OptionKey.B to "Next week",
+                OptionKey.C to "Right now",
+                OptionKey.D to "Every morning"
             ),
-            correctAnswer = OptionKey.D,
-            explanation = "Ada bukti yang terlihat sekarang, jadi prediksi memakai be going to + verb dasar."
+            correctAnswer = OptionKey.A,
+            explanation = "Last month adalah penanda waktu lampau."
         ),
         ExamQuestion(
             number = 30,
-            prompt = "I think Indonesia ____ the match tomorrow.",
+            prompt = "Which sentence is correct?",
             options = mapOf(
-                OptionKey.A to "will win",
-                OptionKey.B to "won",
-                OptionKey.C to "winning",
-                OptionKey.D to "is win"
+                OptionKey.A to "We visit Borobudur last year.",
+                OptionKey.B to "We visiting Borobudur last year.",
+                OptionKey.C to "We visited Borobudur last year.",
+                OptionKey.D to "We was visit Borobudur last year."
             ),
-            correctAnswer = OptionKey.A,
-            explanation = "Prediksi berdasarkan pendapat (I think) memakai will + verb dasar."
+            correctAnswer = OptionKey.C,
+            explanation = "Last year membutuhkan kata kerja lampau V2: visited."
         ),
         ExamQuestion(
             number = 31,
-            prompt = "Which sentence is correct?",
+            prompt = "I ___ some souvenirs for my friends at the market.",
             options = mapOf(
-                OptionKey.A to "She is going buy a laptop next month.",
-                OptionKey.B to "She will to buy a laptop next month.",
-                OptionKey.C to "She going to buy a laptop next month.",
-                OptionKey.D to "She is going to buy a laptop next month."
+                OptionKey.A to "buy",
+                OptionKey.B to "bought",
+                OptionKey.C to "buyed",
+                OptionKey.D to "buys"
             ),
-            correctAnswer = OptionKey.D,
-            explanation = "Rumusnya am/is/are + going to + verb dasar. Pilihan lain kehilangan is atau to, atau salah memakai to setelah will."
+            correctAnswer = OptionKey.B,
+            explanation = "Bentuk lampau dari buy adalah bought."
         ),
         ExamQuestion(
             number = 32,
-            prompt = "I have saved enough money. I ____ a new phone.",
+            prompt = "In a recount text, the part that tells who, where, and when is called ...",
             options = mapOf(
-                OptionKey.A to "will to buy",
-                OptionKey.B to "am buy",
-                OptionKey.C to "am going to buy",
-                OptionKey.D to "buying"
+                OptionKey.A to "events",
+                OptionKey.B to "reorientation",
+                OptionKey.C to "complication",
+                OptionKey.D to "orientation"
             ),
-            correctAnswer = OptionKey.C,
-            explanation = "Rencana yang sudah diputuskan sebelum berbicara memakai be going to + verb dasar."
+            correctAnswer = OptionKey.D,
+            explanation = "Orientation memperkenalkan tokoh, tempat, dan waktu pada teks recount."
         ),
         ExamQuestion(
             number = 33,
-            prompt = "Don’t worry. I ____ you with your homework.",
+            prompt = "Arrange the sentences into a good paragraph.\n1. Then we hiked to the waterfall.\n2. We arrived at the camp at noon.\n3. Last Sunday, our class went to Cibodas.\n4. Finally, we went home happily.",
             options = mapOf(
-                OptionKey.A to "helped",
-                OptionKey.B to "helping",
-                OptionKey.C to "helps",
-                OptionKey.D to "will help"
+                OptionKey.A to "3 - 2 - 1 - 4",
+                OptionKey.B to "2 - 3 - 1 - 4",
+                OptionKey.C to "3 - 1 - 2 - 4",
+                OptionKey.D to "1 - 2 - 3 - 4"
             ),
-            correctAnswer = OptionKey.D,
-            explanation = "Tawaran bantuan spontan memakai will + verb dasar."
+            correctAnswer = OptionKey.A,
+            explanation = "Urutan kronologis: pergi ke Cibodas (3), tiba di perkemahan (2), hiking ke air terjun (1), pulang (4)."
         ),
         ExamQuestion(
             number = 34,
-            prompt = "A: What ____ tonight? B: I’m meeting my friends at seven.",
+            prompt = "Who is the main character of the story?",
             options = mapOf(
-                OptionKey.A to "are you doing",
-                OptionKey.B to "do you do",
-                OptionKey.C to "will you do",
-                OptionKey.D to "did you do"
+                OptionKey.A to "The cat",
+                OptionKey.B to "The witch",
+                OptionKey.C to "Dina",
+                OptionKey.D to "The prince"
             ),
-            correctAnswer = OptionKey.A,
-            explanation = "Pertanyaan tentang rencana yang sudah diatur memakai present continuous, sesuai jawaban I’m meeting."
+            correctAnswer = OptionKey.C,
+            explanation = "Dina adalah tokoh utama yang paling banyak diceritakan dan menolong kucing.",
+            passageId = "passage_3"
         ),
         ExamQuestion(
             number = 35,
-            prompt = "What is the main idea of Text 1?",
+            prompt = "Where did the witch hide the magic crown?",
             options = mapOf(
-                OptionKey.A to "Train stations are always noisy.",
-                OptionKey.B to "Nonverbal communication sends messages without words, and gestures can differ between places.",
-                OptionKey.C to "The OK sign is always rude.",
-                OptionKey.D to "Travellers should avoid talking to local people."
+                OptionKey.A to "Under a tree",
+                OptionKey.B to "In the old tower",
+                OptionKey.C to "In a small house",
+                OptionKey.D to "In the forest"
             ),
             correctAnswer = OptionKey.B,
-            explanation = "Teks membahas komunikasi tanpa kata dan fakta bahwa gestur bisa berbeda makna di berbagai tempat.",
-            passageId = "text_1"
+            explanation = "A witch took my magic crown and hid it in the old tower.",
+            passageId = "passage_3"
         ),
         ExamQuestion(
             number = 36,
-            prompt = "Why do you wave your hand and point to the train in the example?",
+            prompt = "What was the cat's problem?",
             options = mapOf(
-                OptionKey.A to "Because you cannot shout in a noisy place.",
-                OptionKey.B to "Because your friend is angry.",
-                OptionKey.C to "Because you want to take a photo.",
-                OptionKey.D to "Because the train is late."
+                OptionKey.A to "It was very hungry",
+                OptionKey.B to "It lost its way home",
+                OptionKey.C to "It was sick",
+                OptionKey.D to "A witch took its magic crown"
             ),
-            correctAnswer = OptionKey.A,
-            explanation = "Kalimat kedua menyatakan kamu tidak bisa berteriak di stasiun yang ramai, sehingga memakai gestur.",
-            passageId = "text_1"
+            correctAnswer = OptionKey.D,
+            explanation = "Masalahnya adalah penyihir mencuri mahkota sihir milik kucing.",
+            passageId = "passage_3"
         ),
         ExamQuestion(
             number = 37,
-            prompt = "According to the text, a frown shows ____.",
+            prompt = "How was the problem solved?",
             options = mapOf(
-                OptionKey.A to "happiness",
-                OptionKey.B to "good job",
-                OptionKey.C to "friendship",
-                OptionKey.D to "worry or anger"
+                OptionKey.A to "The witch gave the crown back",
+                OptionKey.B to "The prince fought the witch",
+                OptionKey.C to "Dina took the crown and gave it to the cat",
+                OptionKey.D to "The cat climbed the tower"
             ),
-            correctAnswer = OptionKey.D,
-            explanation = "Teks: a smile shows happiness, a frown shows worry or anger.",
-            passageId = "text_1"
+            correctAnswer = OptionKey.C,
+            explanation = "Dina mengambil mahkota dari kotak kayu dan memberikannya kepada kucing.",
+            passageId = "passage_3"
         ),
         ExamQuestion(
             number = 38,
-            prompt = "The word “immediately” in the text is closest in meaning to ____.",
+            prompt = "What can we learn from the story?",
             options = mapOf(
-                OptionKey.A to "slowly",
-                OptionKey.B to "at once",
-                OptionKey.C to "sadly",
-                OptionKey.D to "carefully"
+                OptionKey.A to "We should be brave and kind to help others",
+                OptionKey.B to "We should never trust animals",
+                OptionKey.C to "We should stay at home when it rains",
+                OptionKey.D to "We should be afraid of strangers"
             ),
-            correctAnswer = OptionKey.B,
-            explanation = "Immediately = segera, seketika = at once.",
-            passageId = "text_1"
+            correctAnswer = OptionKey.A,
+            explanation = "Pesan moral: Dina learned that being brave and kind can solve problems.",
+            passageId = "passage_3"
         ),
         ExamQuestion(
             number = 39,
-            prompt = "What is the purpose of Text 2?",
+            prompt = "\"Dina was afraid, but she wanted to help.\" The word \"but\" shows ...",
             options = mapOf(
-                OptionKey.A to "To sell drinking water",
-                OptionKey.B to "To announce a football match",
-                OptionKey.C to "To ask students to stay at home",
-                OptionKey.D to "To inform students about a river-cleaning activity"
+                OptionKey.A to "addition",
+                OptionKey.B to "contrast",
+                OptionKey.C to "reason",
+                OptionKey.D to "result"
             ),
-            correctAnswer = OptionKey.D,
-            explanation = "Pengumuman memberi tahu kegiatan Clean River Day, yaitu membersihkan sungai.",
-            passageId = "text_2"
+            correctAnswer = OptionKey.B,
+            explanation = "Kata but (tetapi) menunjukkan hubungan kontras/pertentangan.",
+            passageId = "passage_3"
         ),
         ExamQuestion(
             number = 40,
-            prompt = "Where will the students meet?",
+            prompt = "Where and when does the story begin?",
             options = mapOf(
-                OptionKey.A to "At the river",
-                OptionKey.B to "At the school gate",
-                OptionKey.C to "In the hall",
-                OptionKey.D to "In the library"
+                OptionKey.A to "In a tower at night",
+                OptionKey.B to "At school in the morning",
+                OptionKey.C to "In a house on a sunny day",
+                OptionKey.D to "Under a tree on a rainy afternoon"
             ),
-            correctAnswer = OptionKey.B,
-            explanation = "Kalimat kedua: all Grade X students are going to meet at the school gate.",
-            passageId = "text_2"
+            correctAnswer = OptionKey.D,
+            explanation = "One rainy afternoon, Dina found a small cat under a tree.",
+            passageId = "passage_3"
         ),
         ExamQuestion(
             number = 41,
-            prompt = "What must students bring?",
+            prompt = "Dina ___ the stairs quietly and found the crown.",
             options = mapOf(
-                OptionKey.A to "Gloves and a bottle of drinking water",
-                OptionKey.B to "Trash bags and gloves",
-                OptionKey.C to "Plants and a bottle",
-                OptionKey.D to "A camera and a bucket"
+                OptionKey.A to "climb",
+                OptionKey.B to "climbs",
+                OptionKey.C to "climbed",
+                OptionKey.D to "climbing"
             ),
-            correctAnswer = OptionKey.A,
-            explanation = "Siswa membawa sarung tangan dan air minum. Kantong sampah disediakan sekolah.",
-            passageId = "text_2"
+            correctAnswer = OptionKey.C,
+            explanation = "Cerita memakai simple past. Climb adalah regular verb -> climbed."
         ),
         ExamQuestion(
             number = 42,
-            prompt = "The word “polluted” in the text is closest in meaning to ____.",
+            prompt = "The tower ___ very old and dark.",
             options = mapOf(
-                OptionKey.A to "made clean",
-                OptionKey.B to "made cheaper",
-                OptionKey.C to "made bigger",
-                OptionKey.D to "made dirty"
+                OptionKey.A to "was",
+                OptionKey.B to "were",
+                OptionKey.C to "is",
+                OptionKey.D to "are"
             ),
-            correctAnswer = OptionKey.D,
-            explanation = "Polluted = tercemar = made dirty, sesuai konteks sungai yang kotor oleh sampah plastik.",
-            passageId = "text_2"
+            correctAnswer = OptionKey.A,
+            explanation = "Subjek tunggal the tower di masa lampau memakai was."
         ),
         ExamQuestion(
             number = 43,
-            prompt = "Why is Dani going to help his grandfather in the garden?",
+            prompt = "The children ___ happy when they heard the story.",
             options = mapOf(
-                OptionKey.A to "Because the garden is very big.",
-                OptionKey.B to "Because he wants to sell flowers.",
-                OptionKey.C to "Because his grandfather is elderly and cannot work too much.",
-                OptionKey.D to "Because his grandfather is a teenager."
+                OptionKey.A to "was",
+                OptionKey.B to "were",
+                OptionKey.C to "is",
+                OptionKey.D to "be"
             ),
-            correctAnswer = OptionKey.C,
-            explanation = "Teks menyebut kakeknya berusia 70 tahun dan tidak bisa bekerja terlalu banyak.",
-            passageId = "text_3"
+            correctAnswer = OptionKey.B,
+            explanation = "The children adalah subjek jamak di masa lampau sehingga memakai were."
         ),
         ExamQuestion(
             number = 44,
-            prompt = "How will Dani’s family travel to Malang?",
+            prompt = "Which one is the correct generic structure of a narrative text?",
             options = mapOf(
-                OptionKey.A to "By plane",
-                OptionKey.B to "By bus",
-                OptionKey.C to "By car",
-                OptionKey.D to "By train"
+                OptionKey.A to "Resolution - Orientation - Complication",
+                OptionKey.B to "Complication - Resolution - Orientation",
+                OptionKey.C to "Orientation - Resolution - Complication",
+                OptionKey.D to "Orientation - Complication - Resolution"
             ),
             correctAnswer = OptionKey.D,
-            explanation = "Teks: We’ve bought the train tickets already.",
-            passageId = "text_3"
+            explanation = "Urutan struktur narrative text adalah Orientation - Complication - Resolution."
         ),
         ExamQuestion(
             number = 45,
-            prompt = "Which statement is TRUE about Dani?",
+            prompt = "\"Suddenly, the witch woke up and shouted angrily.\" The word \"suddenly\" is used to show ...",
             options = mapOf(
-                OptionKey.A to "He is staying at home next week.",
-                OptionKey.B to "He will take photos of the sea.",
-                OptionKey.C to "His family is visiting his grandparents next week.",
-                OptionKey.D to "He lives with his grandparents."
+                OptionKey.A to "an unexpected event",
+                OptionKey.B to "a habit",
+                OptionKey.C to "a reason",
+                OptionKey.D to "a place"
             ),
-            correctAnswer = OptionKey.C,
-            explanation = "Kalimat ketiga: my family is visiting my grandparents in Malang next week. Foto yang diambil adalah foto gunung.",
-            passageId = "text_3"
+            correctAnswer = OptionKey.A,
+            explanation = "Suddenly berarti tiba-tiba, menandakan kejadian tak terduga."
         ),
         ExamQuestion(
             number = 46,
-            prompt = "Why does Dani write “What about you?”",
+            prompt = "\"The cat turned into a handsome prince.\" The word \"handsome\" is closest in meaning to ...",
             options = mapOf(
-                OptionKey.A to "He is angry with Sinta.",
-                OptionKey.B to "He wants Sinta to visit Malang.",
-                OptionKey.C to "He needs Sinta’s help.",
-                OptionKey.D to "He wants to know Sinta’s holiday plans."
+                OptionKey.A to "ugly",
+                OptionKey.B to "clever",
+                OptionKey.C to "good-looking",
+                OptionKey.D to "tired"
             ),
-            correctAnswer = OptionKey.D,
-            explanation = "Setelah menceritakan rencananya, Dani menanyakan kegiatan Sinta.",
-            passageId = "text_3"
+            correctAnswer = OptionKey.C,
+            explanation = "Handsome (tampan) bersinonim dengan good-looking."
         ),
         ExamQuestion(
             number = 47,
-            prompt = "What is the main idea of Text 4?",
+            prompt = "\"The witch disappeared forever.\" The opposite of \"disappeared\" is ...",
             options = mapOf(
-                OptionKey.A to "Phones are cheaper for teenagers.",
-                OptionKey.B to "Teenagers use phones a lot, and too much screen time can cause problems.",
-                OptionKey.C to "Schools should sell phones.",
-                OptionKey.D to "Teenagers never watch videos."
+                OptionKey.A to "vanished",
+                OptionKey.B to "left",
+                OptionKey.C to "hid",
+                OptionKey.D to "appeared"
             ),
-            correctAnswer = OptionKey.B,
-            explanation = "Teks membahas lamanya remaja memakai ponsel dan dampak layar yang berlebihan.",
-            passageId = "text_4"
+            correctAnswer = OptionKey.D,
+            explanation = "Lawan kata disappeared (menghilang) adalah appeared (muncul)."
         ),
         ExamQuestion(
             number = 48,
-            prompt = "What do doctors advise young people to do?",
+            prompt = "In the folktale of Timun Mas, who chased the girl?",
             options = mapOf(
-                OptionKey.A to "Play games before bedtime.",
-                OptionKey.B to "Chat with friends all night.",
-                OptionKey.C to "Put their phones away one hour before bedtime.",
-                OptionKey.D to "Buy new phones every year."
+                OptionKey.A to "Malin Kundang",
+                OptionKey.B to "Buto Ijo",
+                OptionKey.C to "Sangkuriang",
+                OptionKey.D to "Si Pitung"
             ),
-            correctAnswer = OptionKey.C,
-            explanation = "Teks: doctors advise young people to put their phones away one hour before bedtime.",
-            passageId = "text_4"
+            correctAnswer = OptionKey.B,
+            explanation = "Timun Mas dikejar oleh raksasa bernama Buto Ijo."
         ),
         ExamQuestion(
             number = 49,
-            prompt = "Too much screen time can make teenagers ____.",
+            prompt = "In the folktale of Timun Mas, the salt that she threw turned into a ...",
             options = mapOf(
-                OptionKey.A to "tired and less focused at school",
-                OptionKey.B to "happier and more active",
-                OptionKey.C to "taller and stronger",
-                OptionKey.D to "better at sports"
+                OptionKey.A to "sea",
+                OptionKey.B to "bamboo forest",
+                OptionKey.C to "cucumber field",
+                OptionKey.D to "volcano"
             ),
             correctAnswer = OptionKey.A,
-            explanation = "Menurut para ahli, terlalu lama menatap layar membuat remaja lelah dan kurang fokus di sekolah.",
-            passageId = "text_4"
+            explanation = "Garam yang dilempar Timun Mas berubah menjadi lautan (sea)."
         ),
         ExamQuestion(
             number = 50,
-            prompt = "Why are some schools starting phone-free lessons?",
+            prompt = "Which phrase is commonly used to begin a fantasy story or folktale?",
             options = mapOf(
-                OptionKey.A to "Because phones are too expensive.",
-                OptionKey.B to "So that students can talk to each other directly.",
-                OptionKey.C to "Because teachers want to play games.",
-                OptionKey.D to "Because students are too tired to study."
+                OptionKey.A to "In conclusion",
+                OptionKey.B to "First of all",
+                OptionKey.C to "Once upon a time",
+                OptionKey.D to "As a result"
             ),
-            correctAnswer = OptionKey.B,
-            explanation = "Kalimat terakhir: phone-free lessons agar siswa dapat berbicara langsung (face to face).",
-            passageId = "text_4"
+            correctAnswer = OptionKey.C,
+            explanation = "Once upon a time adalah ungkapan pembuka khas cerita fantasi atau dongeng."
         )
     )
 
     fun calculateCorrectCount(answers: List<String>): Int {
-        var correct = 0
-        for (index in questions.indices) {
-            val selected = OptionKey.fromCode(answers.getOrNull(index))
-            if (selected == questions[index].correctAnswer) {
-                correct++
+        var count = 0
+        questions.forEachIndexed { idx, question ->
+            val chosen = OptionKey.fromCode(answers.getOrNull(idx))
+            if (chosen == question.correctAnswer) {
+                count++
             }
         }
-        return correct
+        return count
     }
 
-    fun calculateScore(correctCount: Int): Int = correctCount * 2
+    fun calculateScore(correctCount: Int): Int = (correctCount * 2).coerceIn(0, 100)
 }
