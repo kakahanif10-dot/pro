@@ -1,4 +1,4 @@
-const CACHE_NAME = "uas-inggris-ix-v3";
+const CACHE_NAME = "uas-inggris-ix-v4";
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -39,6 +39,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Never cache live submission API calls
+  if (url.pathname.startsWith("/api/")) {
+    return;
+  }
+
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
@@ -53,15 +58,14 @@ self.addEventListener("fetch", (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
+    fetch(request)
+      .then((response) => {
         if (response && response.status === 200) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
         }
         return response;
-      });
-    })
+      })
+      .catch(() => caches.match(request))
   );
 });

@@ -7,6 +7,7 @@ const TOTAL_SECONDS = 5400; // 90 menit
 const STORAGE_KEYS = {
   PROGRESS: "uas_inggris_ix_progress_v1",
   ATTEMPTS: "uas_inggris_ix_attempts_v1",
+  TEACHER_ARCHIVE: "uas_inggris_ix_teacher_archive_v1",
   PREFS: "uas_inggris_ix_prefs_v1",
   SYNC_URL: "uas_inggris_ix_sync_url_v1"
 };
@@ -144,6 +145,7 @@ const state = {
       }
     : { ...defaultProgress },
   attempts: loadJson(STORAGE_KEYS.ATTEMPTS, []),
+  teacherArchive: loadJson(STORAGE_KEYS.TEACHER_ARCHIVE, []),
   activeResultAttempt: null,
   prefs: {
     textScale: Number(storedPrefs?.textScale) || 1,
@@ -166,6 +168,8 @@ const state = {
   teacherShowScript: false,
   teacherLastSyncMs: 0,
   teacherSyncError: null,
+  teacherCloudPersistent: null,
+  teacherCloudStorage: null,
   teacherLoading: false
 };
 
@@ -235,6 +239,15 @@ function normalizeBaseUrl(url) {
   return String(url || "").trim().replace(/\/+$/, "");
 }
 
+function getEffectiveSyncUrl() {
+  const configured = normalizeBaseUrl(state.syncUrl);
+  if (configured) return configured;
+  if (typeof window !== "undefined" && /^https?:$/i.test(window.location.protocol)) {
+    return "/api/submissions";
+  }
+  return "";
+}
+
 function sanitizeSubmissionPayload(att) {
   const answers = sanitizeAnswers(att.answers);
   const answered = countAnswered(answers);
@@ -263,7 +276,7 @@ function sanitizeSubmissionPayload(att) {
 }
 
 async function pushSubmissionToCloud(attempt) {
-  const url = normalizeBaseUrl(state.syncUrl);
+  const url = getEffectiveSyncUrl();
   const payload = sanitizeSubmissionPayload(attempt);
 
   if (scoreChannel) {
@@ -283,17 +296,31 @@ async function pushSubmissionToCloud(attempt) {
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload),
+          keepalive: true
         }
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
     } else {
+      const isSameOriginApi = url.startsWith("/");
       const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
+        headers: {
+          "Content-Type": isSameOriginApi ? "application/json" : "text/plain;charset=utf-8"
+        },
+        body: JSON.stringify(payload),
+        keepalive: true
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      try {
+        const meta = await res.json();
+        if (typeof meta?.persistent === "boolean") {
+          state.teacherCloudPersistent = meta.persistent;
+          state.teacherCloudStorage = meta.storage || null;
+        }
+      } catch {
+        // Non-JSON response ignored
+      }
     }
 
     state.attempts = state.attempts.map((a) =>
@@ -307,7 +334,8 @@ async function pushSubmissionToCloud(attempt) {
 }
 
 async function retryPendingCloudUploads() {
-  if (!state.syncUrl || !navigator.onLine) return;
+  const url = getEffectiveSyncUrl();
+  if (!url || !navigator.onLine) return;
   const pending = state.attempts.filter((a) => !a.cloudSynced);
   for (const att of pending) {
     await pushSubmissionToCloud(att);
@@ -329,7 +357,7 @@ function parseRemoteMapOrArray(raw) {
 }
 
 async function fetchRemoteSubmissions({ silent = false } = {}) {
-  const url = normalizeBaseUrl(state.syncUrl);
+  const url = getEffectiveSyncUrl();
   if (!url) {
     state.remoteSubmissions = [];
     state.teacherLastSyncMs = Date.now();
@@ -346,13 +374,42 @@ async function fetchRemoteSubmissions({ silent = false } = {}) {
   try {
     const endpoint = isFirebaseRtdbUrl(url) ? `${url}/uas_ix_submissions.json` : url;
     const res = await fetch(endpoint, { cache: "no-store" });
+    if (url === "/api/submissions" && res.status === 404) {
+      state.teacherCloudStorage = "local-only";
+      state.teacherCloudPersistent = false;
+      state.teacherLastSyncMs = Date.now();
+      state.teacherSyncError = null;
+      return;
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    if (typeof data?.persistent === "boolean") {
+      state.teacherCloudPersistent = data.persistent;
+      state.teacherCloudStorage = data.storage || null;
+    } else if (state.syncUrl) {
+      state.teacherCloudPersistent = true;
+      state.teacherCloudStorage = "external";
+    }
     state.remoteSubmissions = parseRemoteMapOrArray(data);
+    persistTeacherArchive(state.remoteSubmissions);
     state.teacherLastSyncMs = Date.now();
     state.teacherSyncError = null;
+
+    if (url === "/api/submissions" && state.attempts.length > 0) {
+      const remoteIds = new Set(state.remoteSubmissions.map((s) => s.id));
+      const missingLocal = state.attempts.filter((a) => !remoteIds.has(a.id));
+      if (missingLocal.length > 0) {
+        reconcileMissingLocalAttempts(missingLocal);
+      }
+    }
   } catch (err) {
-    state.teacherSyncError = "Gagal mengambil data cloud. Cek URL sync atau koneksi internet.";
+    if (url === "/api/submissions" && !state.syncUrl) {
+      state.teacherSyncError = navigator.onLine
+        ? "Server sync belum merespons. Coba tekan refresh (↻)."
+        : "Sedang offline. Menampilkan cache perangkat ini.";
+    } else {
+      state.teacherSyncError = "Gagal mengambil data cloud. Cek URL sync atau koneksi internet.";
+    }
   } finally {
     state.teacherLoading = false;
     updateTeacherLiveRegion();
@@ -372,7 +429,7 @@ function stopTeacherRealtime() {
 
 function startTeacherRealtime() {
   stopTeacherRealtime();
-  const url = normalizeBaseUrl(state.syncUrl);
+  const url = getEffectiveSyncUrl();
   if (!url) {
     state.teacherLastSyncMs = Date.now();
     return;
@@ -423,7 +480,7 @@ function startTeacherRealtime() {
         if (!teacherPollHandle) {
           teacherPollHandle = setInterval(() => {
             if (state.modal === "teacher") fetchRemoteSubmissions({ silent: true });
-          }, 4000);
+          }, 2500);
         }
       };
 
@@ -431,12 +488,12 @@ function startTeacherRealtime() {
     } catch {
       teacherPollHandle = setInterval(() => {
         if (state.modal === "teacher") fetchRemoteSubmissions({ silent: true });
-      }, 4000);
+      }, 2500);
     }
   } else {
     teacherPollHandle = setInterval(() => {
       if (state.modal === "teacher") fetchRemoteSubmissions({ silent: true });
-    }, 4000);
+    }, 2500);
   }
 }
 
@@ -507,16 +564,9 @@ function startOrResumeExam() {
     return;
   }
 
-  const answered = countAnswered(state.progress.answers);
-  if (state.progress.status === "completed" && answered === TOTAL_QUESTIONS) {
+  if (state.progress.status === "completed") {
     startFreshExam();
     return;
-  }
-  if (state.progress.status === "completed") {
-    state.progress.status = "in_progress";
-    if (state.progress.remainingSeconds <= 0) {
-      state.progress.remainingSeconds = TOTAL_SECONDS;
-    }
   }
   state.screen = "quiz";
   state.modal = null;
@@ -1165,6 +1215,8 @@ function renderModal() {
       `;
     }
 
+    const hasCloud = Boolean(getEffectiveSyncUrl()) && state.teacherCloudStorage !== "local-only";
+
     return `
       <div class="backdrop" id="modal-backdrop">
         <div class="sheet teacher-sheet" role="dialog" aria-modal="true" aria-label="Panel Nilai Realtime Guru">
@@ -1172,9 +1224,9 @@ function renderModal() {
             <div style="min-width:0;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <h3 class="card-title" style="margin:0;">Live Nilai Siswa (Guru)</h3>
-                <span class="live-pill ${state.syncUrl ? "" : "local"}">
+                <span class="live-pill ${hasCloud ? "" : "local"}" id="teacher-live-pill">
                   <span class="live-dot"></span>
-                  ${state.syncUrl ? "LIVE CLOUD" : "LOKAL"}
+                  ${hasCloud ? "LIVE CLOUD" : "LOKAL"}
                 </span>
               </div>
               <div id="teacher-sync-meta" style="font-size:11.5px;color:var(--ink-muted);margin-top:2px;">
@@ -1208,8 +1260,40 @@ function renderModal() {
   return "";
 }
 
+function persistTeacherArchive(items) {
+  if (!Array.isArray(items) || items.length === 0) return;
+  const byId = new Map();
+  for (const oldItem of state.teacherArchive) {
+    const clean = sanitizeSubmissionPayload(oldItem);
+    byId.set(clean.id, clean);
+  }
+  for (const newItem of items) {
+    const clean = sanitizeSubmissionPayload(newItem);
+    byId.set(clean.id, clean);
+  }
+  state.teacherArchive = [...byId.values()];
+  saveJson(STORAGE_KEYS.TEACHER_ARCHIVE, state.teacherArchive);
+}
+
+let reconcilingMissing = false;
+async function reconcileMissingLocalAttempts(missingList) {
+  if (reconcilingMissing || !navigator.onLine || !missingList.length) return;
+  reconcilingMissing = true;
+  try {
+    for (const att of missingList) {
+      await pushSubmissionToCloud(att);
+    }
+  } finally {
+    reconcilingMissing = false;
+  }
+}
+
 function getMergedTeacherSubmissions() {
   const byId = new Map();
+  for (const archivedAtt of state.teacherArchive) {
+    const clean = sanitizeSubmissionPayload(archivedAtt);
+    byId.set(clean.id, clean);
+  }
   for (const localAtt of state.attempts) {
     const clean = sanitizeSubmissionPayload(localAtt);
     byId.set(clean.id, clean);
@@ -1244,8 +1328,11 @@ function formatTeacherSyncStatus() {
     : "--:--:--";
   if (state.teacherLoading) return "Menyinkronkan data nilai...";
   if (state.teacherSyncError) return state.teacherSyncError;
-  if (!state.syncUrl) {
+  if (!getEffectiveSyncUrl() || state.teacherCloudStorage === "local-only") {
     return `Menampilkan cache perangkat ini • Update ${timeStr}`;
+  }
+  if (state.teacherCloudStorage === "memory") {
+    return `Cloud Vercel Aktif • Update terakhir ${timeStr}`;
   }
   return `Presisi Realtime aktif • Update terakhir ${timeStr}`;
 }
@@ -1386,8 +1473,14 @@ function updateTeacherLiveRegion() {
   if (state.modal !== "teacher" || state.teacherSelectedId) return;
   const bodyEl = document.getElementById("teacher-live-body");
   const metaEl = document.getElementById("teacher-sync-meta");
+  const pillEl = document.getElementById("teacher-live-pill");
+  const hasCloud = Boolean(getEffectiveSyncUrl()) && state.teacherCloudStorage !== "local-only";
   if (bodyEl) bodyEl.innerHTML = renderTeacherLiveBody();
   if (metaEl) metaEl.textContent = formatTeacherSyncStatus();
+  if (pillEl) {
+    pillEl.className = `live-pill ${hasCloud ? "" : "local"}`;
+    pillEl.innerHTML = `<span class="live-dot"></span>${hasCloud ? "LIVE CLOUD" : "LOKAL"}`;
+  }
   bindTeacherRowRecapButtons();
 }
 
@@ -1700,6 +1793,22 @@ window.addEventListener("offline", () => {
   render();
 });
 
+window.addEventListener("focus", () => {
+  retryPendingCloudUploads();
+  if (state.modal === "teacher") {
+    fetchRemoteSubmissions({ silent: true });
+  }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    retryPendingCloudUploads();
+    if (state.modal === "teacher") {
+      fetchRemoteSubmissions({ silent: true });
+    }
+  }
+});
+
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -1708,3 +1817,6 @@ if ("serviceWorker" in navigator) {
 
 applyThemeAndScale();
 render();
+if (navigator.onLine) {
+  retryPendingCloudUploads();
+}
